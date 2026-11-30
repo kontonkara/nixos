@@ -172,16 +172,16 @@ in
                       ])
                     ];
 
-                    # What okaeri needs of niri: the shell keeps this file itself.
-                    okaeriRules = kdl.leaf "include" [
+                    # What yokoso needs of niri: the shell keeps this file itself.
+                    yokosoRules = kdl.leaf "include" [
                       { optional = true; }
-                      "~/.local/state/okaeri/niri.kdl"
+                      "~/.local/state/yokoso/niri.kdl"
                     ];
                   in
                   map addExtra (lib.remove null (lib.flatten options.programs.niri.config.default))
                   ++ [
                     recentWindows
-                    okaeriRules
+                    yokosoRules
                   ];
 
                 settings =

@@ -151,7 +151,7 @@ in
               # The palette stays true: base0D is ANSI blue in terminals and
               # functions in syntax themes. The UI targets below paint their
               # own accent slot with the accent instead.
-              # No stylix.image: the scheme is explicit and okaeri owns the
+              # No stylix.image: the scheme is explicit and yokoso owns the
               # wallpaper (~/pictures/wallpapers).
 
               # Only the targets below: with autoEnable every other target

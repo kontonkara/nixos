@@ -14,60 +14,60 @@
     action.spawn = [ "thunar" ];
   };
   "Mod+R" = {
-    hotkey-overlay.title = "Run an Application: okaeri";
-    action.spawn = [ "okaeri" "launcher" "toggle" ];
+    hotkey-overlay.title = "Run an Application: yokoso";
+    action.spawn = [ "yokoso" "launcher" "toggle" ];
   };
   "Mod+L" = {
     hotkey-overlay.title = "Lock the Screen: yokoso";
     action.spawn = [ "yokoso" "lock" ];
   };
   "Mod+P" = {
-    hotkey-overlay.title = "Session Menu: okaeri";
-    action.spawn = [ "okaeri" "session" "toggle" ];
+    hotkey-overlay.title = "Session Menu: yokoso";
+    action.spawn = [ "yokoso" "session" "toggle" ];
   };
 
-  # Volume, brightness and media go through okaeri so its OSD shows.
+  # yokoso listens to PipeWire, backlight and MPRIS directly and shows its OSD.
   "XF86AudioRaiseVolume" = {
     allow-when-locked = true;
-    action.spawn = [ "okaeri" "volume" "up" "10" ];
+    action.spawn = [ "wpctl" "set-volume" "-l" "1.0" "@DEFAULT_AUDIO_SINK@" "5%+" ];
   };
   "XF86AudioLowerVolume" = {
     allow-when-locked = true;
-    action.spawn = [ "okaeri" "volume" "down" "10" ];
+    action.spawn = [ "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-" ];
   };
   "XF86AudioMute" = {
     allow-when-locked = true;
-    action.spawn = [ "okaeri" "volume" "mute" ];
+    action.spawn = [ "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle" ];
   };
   "XF86AudioMicMute" = {
     allow-when-locked = true;
-    action.spawn = [ "okaeri" "mic" "mute" ];
+    action.spawn = [ "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle" ];
   };
 
   "XF86AudioPlay" = {
     allow-when-locked = true;
-    action.spawn = [ "okaeri" "media" "toggle" ];
+    action.spawn = [ "playerctl" "play-pause" ];
   };
   "XF86AudioStop" = {
     allow-when-locked = true;
-    action.spawn = [ "okaeri" "media" "stop" ];
+    action.spawn = [ "playerctl" "stop" ];
   };
   "XF86AudioPrev" = {
     allow-when-locked = true;
-    action.spawn = [ "okaeri" "media" "previous" ];
+    action.spawn = [ "playerctl" "previous" ];
   };
   "XF86AudioNext" = {
     allow-when-locked = true;
-    action.spawn = [ "okaeri" "media" "next" ];
+    action.spawn = [ "playerctl" "next" ];
   };
 
   "XF86MonBrightnessUp" = {
     allow-when-locked = true;
-    action.spawn = [ "okaeri" "brightness" "up" "10" ];
+    action.spawn = [ "brightnessctl" "set" "10%+" ];
   };
   "XF86MonBrightnessDown" = {
     allow-when-locked = true;
-    action.spawn = [ "okaeri" "brightness" "down" "10" ];
+    action.spawn = [ "brightnessctl" "set" "10%-" ];
   };
 
   # Fn+F7, MSI Center's scenario key.
