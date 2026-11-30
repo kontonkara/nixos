@@ -33,6 +33,9 @@ in
               unzip
               wl-clipboard
               android-tools
+              # Google Antigravity CLI (agy), with the in-binary login and
+              # backend gates NOPed.
+              (pkgs.callPackage ../../../pkgs/antigravity-cli { })
               zoom-us
               ankiWithAddons
               protonplus
