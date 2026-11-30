@@ -33,7 +33,7 @@
       inputs.niri-unstable.url = "github:niri-wm/niri";
     };
     llm-agents = {
-      url = "github:numtide/llm-agents.nix";
+      url = "github:numtide/llm-agents.nix/811c205ef60d81ebd4dae2b4d9263cedd2a69548";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-index-database = {
@@ -60,10 +60,6 @@
     };
     yokoso = {
       url = "github:kontonkara/yokoso";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    okaeri = {
-      url = "github:kontonkara/okaeri";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     ryukaze = {
