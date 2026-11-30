@@ -38,6 +38,29 @@ let
     "openaicomproductionae4b.blob.core.windows.net"
     "production-openaicom-storage.azureedge.net"
     "openai.qualtrics.com"
+    # google antigravity (agy CLI) — the backend refuses unsupported
+    # regions by the exit IP, so all of its services go through the proxy.
+    # Not accounts.google.com: the sign-in page works locally, and Google
+    # treats an OAuth login from a datacenter IP as suspicious. The OAuth
+    # redirect lands on antigravity.google, which is proxied anyway.
+    "antigravity.google"
+    "antigravity.google.com"
+    "aicode.googleapis.com"
+    "businessaicode.googleapis.com"
+    "cloudcode-pa.googleapis.com"
+    "daily-cloudcode-pa.googleapis.com"
+    "aicode.sandbox.googleapis.com"
+    "businessaicode.sandbox.googleapis.com"
+    "cloudcode-pa.sandbox.googleapis.com"
+    "preprod-daily-cloudcode-pa.sandbox.googleapis.com"
+    "autopush-cloudcode-pa.sandbox.googleapis.com"
+    "aiplatform.googleapis.com"
+    "generativelanguage.googleapis.com"
+    "oauth2.googleapis.com"
+    "www.googleapis.com"
+    "iamcredentials.googleapis.com"
+    "play.googleapis.com"
+    "safebrowsing.googleapis.com"
     # misc from previous set
     "deepl.com"
     "terraform.io"
@@ -46,6 +69,8 @@ let
     "identrust.com"
     "browser-intake-datadoghq.com"
     "default.exp-as.file.core.windows.net"
+    "reddit.com"
+    "muse.ai"
   ];
 
   fakeIpRange = "198.18.0.0/15";
