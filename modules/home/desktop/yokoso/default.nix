@@ -57,10 +57,8 @@ in
                       "network"
                       "sound"
                       "battery"
-                      "power"
-                      "control"
                       "notifications"
-                      "session"
+                      "control"
                     ];
                     network = {
                       vpn = [ "yavpn" ];
