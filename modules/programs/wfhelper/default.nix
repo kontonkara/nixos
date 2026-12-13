@@ -114,9 +114,8 @@ let
     os.replace(tmp, path)
   '';
 
-  # Merged into ~/.config/WFHelper/overlay-settings.json on switch so user
-  # runtime state in the same file stays writable while managed keys stay in
-  # sync. Coordinates target a 2560x1440 panel (base zoom 1.15, 24px margins).
+  # Merged into ~/.config/WFHelper/overlay-settings.json on switch when
+  # settings is non-empty, leaving runtime UI edits writable.
   overlaySettings = pkgs.writeText "wfhelper-overlay-settings.json" (builtins.toJSON cfg.settings);
 in
 {
@@ -158,62 +157,7 @@ in
 
           settings = lib.mkOption {
             type = lib.types.attrsOf lib.types.anything;
-            default = {
-              keepRunningOnClose = true;
-              missionTrackingEnabled = true;
-              linuxOverlaysInteractive = false;
-              overlayDragHintDismissed = true;
-              autoCloseWfmOrders = true;
-              wfmAutoIngameEnabled = true;
-              wfmAwayWhenClosedEnabled = true;
-              wfmAwayIdleEnabled = true;
-              wfmAwayIdleMinutes = 10;
-              rewardLayout = {
-                version = 1;
-                fields = {
-                  vaulted = {
-                    x = 0;
-                    y = 0;
-                    scale = 1;
-                    color = null;
-                    hidden = false;
-                  };
-                };
-              };
-              overlayScale = 1;
-              overlayWindowScales = {
-                planner = 0.8;
-                rivenLeft = 0.9;
-                rivenRight = 0.9;
-                arbiSummary = 0.9;
-              };
-              overlayWindowBounds = {
-                reward = {
-                  x = 716;
-                  y = 780;
-                };
-                planner = {
-                  x = 2113;
-                  y = 140;
-                };
-                rivenLeft = {
-                  x = 24;
-                  y = 240;
-                };
-                rivenRight = {
-                  x = 2101;
-                  y = 240;
-                };
-                arbiSummary = {
-                  x = 2101;
-                  y = 84;
-                };
-                tradeNotification = {
-                  x = 2110;
-                  y = 84;
-                };
-              };
-            };
+            default = { };
             description = "Keys merged into ~/.config/WFHelper/overlay-settings.json on Home Manager activation.";
           };
 
