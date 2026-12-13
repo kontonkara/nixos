@@ -107,6 +107,10 @@
       nix-ld.enable = true;
       steam.enable = true;
       virt-manager.enable = true;
+      wfhelper = {
+        enable = true;
+        liveInventory.enable = true;
+      };
       yandex-browser-corporate.enable = true;
       yandex-vpn.enable = true;
     };
