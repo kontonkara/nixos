@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   cfg = config.modules.system.services.sing-box;
@@ -39,28 +39,12 @@ let
     "production-openaicom-storage.azureedge.net"
     "openai.qualtrics.com"
     # google antigravity (agy CLI) — the backend refuses unsupported
-    # regions by the exit IP, so all of its services go through the proxy.
-    # Not accounts.google.com: the sign-in page works locally, and Google
-    # treats an OAuth login from a datacenter IP as suspicious. The OAuth
-    # redirect lands on antigravity.google, which is proxied anyway.
+    # regions by the exit IP. The rest of Google (google.com, googleapis.com,
+    # gstatic, …) is covered by the geosite-google rule set, but
+    # antigravity.google is under the .google gTLD and not in it.
+    # accounts.google.com is explicitly kept local: see the DNS rules.
     "antigravity.google"
     "antigravity.google.com"
-    "aicode.googleapis.com"
-    "businessaicode.googleapis.com"
-    "cloudcode-pa.googleapis.com"
-    "daily-cloudcode-pa.googleapis.com"
-    "aicode.sandbox.googleapis.com"
-    "businessaicode.sandbox.googleapis.com"
-    "cloudcode-pa.sandbox.googleapis.com"
-    "preprod-daily-cloudcode-pa.sandbox.googleapis.com"
-    "autopush-cloudcode-pa.sandbox.googleapis.com"
-    "aiplatform.googleapis.com"
-    "generativelanguage.googleapis.com"
-    "oauth2.googleapis.com"
-    "www.googleapis.com"
-    "iamcredentials.googleapis.com"
-    "play.googleapis.com"
-    "safebrowsing.googleapis.com"
     # misc from previous set
     "deepl.com"
     "terraform.io"
@@ -71,7 +55,33 @@ let
     "default.exp-as.file.core.windows.net"
     "reddit.com"
     "muse.ai"
+    # arr stack metadata APIs
+    "radarr.video"
+    "sonarr.tv"
+    "servarr.com"
+    "prowlarr.com"
+    # github
+    "github.com"
+    "githubassets.com"
+    "githubusercontent.com"
+    # misc
+    "fabricmc.net"
+    "modrinth.com"
+    "patreon.com"
+    "quay.io"
+    "qualcomm.com"
+    "fragment.com"
+    "nvidia.com"
+    "pages.dev"
   ];
+
+  # Pinned snapshot of the geosite:google category from sing-geosite's
+  # rule-set branch. A local file, not a remote rule set: available at boot
+  # without the network, and the content only changes when the commit does.
+  geositeGoogle = pkgs.fetchurl {
+    url = "https://raw.githubusercontent.com/SagerNet/sing-geosite/2c9e1a63fdf5170a0c7c11cd4bf8ed1e33e217fe/geosite-google.srs";
+    hash = "sha256-Z954+D5z9Aa3r6nAQ3l5VNDjwAuQagXYa0BqNfOKctc=";
+  };
 
   fakeIpRange = "198.18.0.0/15";
   tunDnsAddress = "172.18.0.2";
@@ -189,6 +199,27 @@ in
                 }
                 ++ [
                   {
+                    # OAuth sign-in from a datacenter IP looks suspicious to
+                    # Google, so the sign-in page keeps the local resolver
+                    # even though geosite-google covers google.com.
+                    domain_suffix = [ "accounts.google.com" ];
+                    server = "dns-direct";
+                  }
+                  {
+                    rule_set = [ "geosite-google" ];
+                    query_type = [ "HTTPS" ];
+                    action = "predefined";
+                    rcode = "NOERROR";
+                  }
+                  {
+                    rule_set = [ "geosite-google" ];
+                    query_type = [
+                      "A"
+                      "AAAA"
+                    ];
+                    server = "dns-fakeip";
+                  }
+                  {
                     # HTTPS/SVCB records can contain real IP hints. Browsers may
                     # use them for QUIC and bypass the FakeIP route entirely.
                     domain_suffix = proxyDomains;
@@ -276,6 +307,15 @@ in
           ];
 
           route = {
+            rule_set = [
+              {
+                type = "local";
+                tag = "geosite-google";
+                format = "binary";
+                path = "${geositeGoogle}";
+              }
+            ];
+
             rules = [
               {
                 action = "sniff";
@@ -286,6 +326,10 @@ in
               }
               {
                 domain_suffix = proxyDomains;
+                outbound = "proxy-out";
+              }
+              {
+                rule_set = [ "geosite-google" ];
                 outbound = "proxy-out";
               }
             ];
