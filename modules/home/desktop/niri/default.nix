@@ -172,6 +172,15 @@ in
                       ])
                     ];
 
+                    # Lighter Dual-Kawase blur tuned for the 2-CU Radeon 610M iGPU:
+                    # 1 pass cuts FBO switches 3x while offset 2.5 keeps glass readable.
+                    blur = kdl.plain "blur" [
+                      (kdl.leaf "passes" 1)
+                      (kdl.leaf "offset" 2.5)
+                      (kdl.leaf "noise" 0.0)
+                      (kdl.leaf "saturation" 1.2)
+                    ];
+
                     # What yokoso needs of niri: the shell keeps this file itself.
                     yokosoRules = kdl.leaf "include" [
                       { optional = true; }
@@ -181,6 +190,7 @@ in
                   map addExtra (lib.remove null (lib.flatten options.programs.niri.config.default))
                   ++ [
                     recentWindows
+                    blur
                     yokosoRules
                   ];
 
