@@ -1,4 +1,4 @@
-{ config, lib, username, ... }:
+{ config, lib, pkgs, username, ... }:
 
 let
   cfg = config.modules.system.services.gvfs;
@@ -20,6 +20,15 @@ in
     services = {
       gvfs = {
         enable = true;
+        # NixOS's default is the full GNOME build (online accounts, GCR,
+        # OneDrive). alpha needs only disks, MTP and trash; afc (iPhone) and
+        # gphoto2 (cameras) monitors are not needed either.
+        package = pkgs.gvfs.overrideAttrs (old: {
+          mesonFlags = (old.mesonFlags or [ ]) ++ [
+            "-Dafc=false"
+            "-Dgphoto2=false"
+          ];
+        });
       };
     };
 
