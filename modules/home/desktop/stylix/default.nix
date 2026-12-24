@@ -113,6 +113,11 @@ in
               # …) keep evaluating when only stylix's targets are off.
               base16Scheme = "${inputs.stylix.inputs.tinted-schemes}/base16/catppuccin-mocha.yaml";
 
+              # Stylix's master still declares release 26.11 while nixpkgs and
+              # Home Manager track unstable (27.05); the check only warns
+              # about that mismatch.
+              enableReleaseChecks = false;
+
               # Home Manager can't set overlays under useGlobalPkgs, and the
               # gtksourceview and nixos-icons ones would rebuild those
               # packages and everything that depends on them.
