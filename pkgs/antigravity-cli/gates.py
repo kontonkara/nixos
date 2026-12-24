@@ -6,20 +6,18 @@ CLI_ORIG = re.compile(rb"\x48\x85\xc0\x0f\x84....\x80\x78\x08\x00\x0f\x85....", 
 CLI_DONE = re.compile(rb"\x48\x85\xc0\x0f\x84....\x90\x90\x90\x90\x0f\x85....", re.DOTALL)
 BACKEND_ORIG = re.compile(
     rb"\x48\x85\xc0\x0f\x85....\x48\x85\xc9\x0f\x84....\x80\x79\x08\x00\x0f\x85...."
-    rb"\x48\x89\xc8\x90\xe8....",
+    rb"\x48\x89\xc8(?:\x90)?\xe8....",
     re.DOTALL,
 )
 BACKEND_DONE = re.compile(
-    rb"\x48\x85\xc0\x0f\x85....\x48\x85\xc9\x0f\x84....\x90\x90\x90\x90\x0f\x85...."
-    rb"\x48\x89\xc8\x90\xe8....",
+    rb"\x48\x85\xc0\x0f\x85....\x48\x85\xc9\x0f\x84....\xc6\x41\x08\x01\xe9....\x90"
+    rb"\x48\x89\xc8(?:\x90)?\xe8....",
     re.DOTALL,
 )
 HUB_ORIG = re.compile(rb"\x80\x78\x08\x00\x74.\x48\x8b.\x24.\x48\x89.\x60", re.DOTALL)
 HUB_DONE = re.compile(rb"\xc6\x40\x08\x01\x90\x90\x48\x8b.\x24.\x48\x89.\x60", re.DOTALL)
 CLI_FIX = b"\x90\x90\x90\x90"
 CLI_AT = 9
-BACKEND_FIX = b"\x90\x90\x90\x90"
-BACKEND_AT = 18
 HUB_FIX = b"\xc6\x40\x08\x01\x90\x90"
 
 
@@ -63,9 +61,13 @@ def main(kind, path):
                 raise SystemExit(
                     f"backend gate branches diverge at {offset + match.start():#x}"
                 )
-            backend.append((offset + match.start(), False))
+            # Set the flag and jump to the same target as the jne: the jump
+            # moves one byte earlier (into the replaced cmp), so its
+            # displacement grows by one.
+            fix = b"\xc6\x41\x08\x01\xe9" + struct.pack("<i", jne + 1) + b"\x90"
+            backend.append((offset + match.start(), False, fix))
         for match in BACKEND_DONE.finditer(blob):
-            backend.append((offset + match.start(), True))
+            backend.append((offset + match.start(), True, b""))
         for match in CLI_ORIG.finditer(blob):
             je = struct.unpack_from("<i", blob, match.start() + 5)[0]
             jne = struct.unpack_from("<i", blob, match.start() + 15)[0]
@@ -86,7 +88,7 @@ def main(kind, path):
         if backend:
             if len(backend) != 1:
                 raise SystemExit(f"agy: {len(backend)} backend gates, expected 1")
-            gates, fix, at, profile = backend, BACKEND_FIX, BACKEND_AT, "backend"
+            profile = "backend"
         else:
             if not 1 <= len(login) <= 2:
                 raise SystemExit(f"agy: {len(login)} login gates, expected 1..2")
@@ -96,10 +98,16 @@ def main(kind, path):
             raise SystemExit(f"hub: {len(hub)} hub gates, expected 1")
         gates, fix, at, profile = hub, HUB_FIX, 0, "hub"
     changes = 0
-    for gate_at, done in gates:
-        if not done:
-            data[gate_at + at : gate_at + at + len(fix)] = fix
-            changes += 1
+    if profile == "backend":
+        for gate_at, done, fix in backend:
+            if not done:
+                data[gate_at + 18 : gate_at + 18 + len(fix)] = fix
+                changes += 1
+    else:
+        for gate_at, done in gates:
+            if not done:
+                data[gate_at + at : gate_at + at + len(fix)] = fix
+                changes += 1
     if kind == "agy":
         for gate_at, done in hub:
             if not done:
