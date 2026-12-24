@@ -75,7 +75,6 @@
       k9s.enable = true;
       claude-code.enable = true;
       codex.enable = true;
-      qwen-code.enable = true;
       keepassxc.enable = true;
       telegram-desktop.enable = true;
       vesktop.enable = true;
@@ -178,7 +177,6 @@
       services = {
         gvfs.enable = true;
         power-profiles-daemon.enable = true;
-        searxng.enable = true;
         smartd.enable = true;
         sing-box.enable = true;
         sunshine.enable = true;
@@ -206,19 +204,6 @@
               };
             };
           };
-        };
-
-        strata = {
-          enable = true;
-          models = {
-            swift = {
-              gguf = "/data/models/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS/Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf";
-              pack = "/data/models/strata/data/packs/swift-iq3_xxs";
-              mtp = "/data/models/strata/data/mtp/rt";
-              servedName = "swift-1.5-iq3_xxs";
-            };
-          };
-          default = "swift";
         };
 
         ryukaze = {

@@ -29,7 +29,7 @@ modules/
     apps/             plain packages without settings
 users/            accounts
 pkgs/             local packages: yandex-browser-corporate, msi-ec,
-                  iwlwifi-lar, strata
+                  iwlwifi-lar
 secrets/          sops-encrypted secrets
 ```
 
