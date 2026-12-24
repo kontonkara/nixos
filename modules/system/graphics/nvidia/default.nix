@@ -2,8 +2,6 @@
 
 let
   cfg = config.modules.system.graphics.nvidia;
-
-  driver = config.boot.kernelPackages.nvidiaPackages.latest;
 in
 {
   options = {
@@ -83,16 +81,11 @@ in
       nvidia = {
         open = true;
         nvidiaSettings = true;
-        # 615 probes the GPU from its own kthread, where Linux 7.3 gives no
-        # real root, so opening the device's sysfs config file fails and
-        # runtime D3 turns "Not supported": the RTX never powers off. The
-        # patch (CachyOS kernel-patches, 7.3/misc/nvidia) opens it from the
-        # userspace root.
-        package = driver // {
-          open = driver.open.overrideAttrs (old: {
-            patches = (old.patches or [ ]) ++ [ ./open-sysfs-config-from-the-userspace-root.patch ];
-          });
-        };
+        # 615 opened the device's sysfs config from its probe kthread, where
+        # Linux 7.3+ gives no real root, and runtime D3 turned "Not
+        # supported"; the CachyOS patch opened it from the userspace root.
+        # 620 no longer probes sysfs (nv_pm_runtime_available only checks the
+        # kernel), so the patch is gone.
         dynamicBoost = {
           enable = cfg.dynamicBoost.enable;
         };
