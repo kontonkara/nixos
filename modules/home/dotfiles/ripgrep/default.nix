@@ -20,7 +20,7 @@ in
         ${username} = {
           programs = {
             # No `arguments`: HM would export RIPGREP_CONFIG_PATH to the whole
-            # session, and every other rg (Claude Code's Grep, yazi) would
+            # session, and every other rg (coding agents, yazi) would
             # inherit --hidden/--smart-case and return different results.
             ripgrep = {
               enable = true;

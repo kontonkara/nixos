@@ -61,10 +61,6 @@ in
                 # nix build links.
                 "result"
                 "result-*"
-                # Claude Code appends these to the global ignore file, which
-                # is read-only here.
-                "**/.claude/settings.local.json"
-                "**/.claude/.cc-writes/"
               ];
 
               settings = {

@@ -26,15 +26,10 @@
     nixpak = {
       url = "github:nixpak/nixpak";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.flake-parts.follows = "llm-agents/flake-parts";
     };
     niri = {
       url = "github:niri-wm/niri";
       flake = false;
-    };
-    llm-agents = {
-      url = "github:numtide/llm-agents.nix/811c205ef60d81ebd4dae2b4d9263cedd2a69548";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
@@ -49,15 +44,13 @@
       # master tracks nixos-unstable (release-XX.YY branches follow stable).
       url = "github:nix-community/stylix";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.flake-parts.follows = "llm-agents/flake-parts";
+      inputs.flake-parts.follows = "nixpak/flake-parts";
     };
     spicetify-nix = {
       url = "github:Gerg-L/spicetify-nix";
       # Its nixpkgs only builds the extension sources and crudini/zenity for
       # the patch step; Spotify and spicetify-cli come from our pkgs.
       inputs.nixpkgs.follows = "nixpkgs";
-      # Same nix-systems/default pin; its own node would renumber stylix's.
-      inputs.systems.follows = "llm-agents/systems";
     };
     yokoso = {
       url = "github:kontonkara/yokoso";

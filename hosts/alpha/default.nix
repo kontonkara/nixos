@@ -71,7 +71,6 @@
       procs.enable = true;
       tealdeer.enable = true;
       k9s.enable = true;
-      claude-code.enable = true;
       codex.enable = true;
       keepassxc.enable = true;
       telegram-desktop.enable = true;
