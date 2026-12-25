@@ -43,8 +43,10 @@ in
                 # lwjgl3ify (GTNH) forces SDL onto EGL on Linux, and NVIDIA
                 # EGL can't create an XWayland window under PRIME offload.
                 # The env var outranks its SDL_SetHint, so SDL falls back to
-                # GLX. Prism keeps Env as a JSON object in QSettings quoting.
-                Env = ''"{\"SDL_VIDEO_FORCE_EGL\":\"0\"}"'';
+                # GLX. Clear VK_LOADER_DRIVERS_DISABLE so Vulkan mods/drivers
+                # inside instances see the RTX. Prism keeps Env as JSON in
+                # QSettings quoting.
+                Env = ''"{\"SDL_VIDEO_FORCE_EGL\":\"0\",\"VK_LOADER_DRIVERS_DISABLE\":\"\"}"'';
               };
             };
           };

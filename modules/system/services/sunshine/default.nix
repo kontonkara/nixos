@@ -2,6 +2,7 @@
 
 let
   cfg = config.modules.system.services.sunshine;
+  igpuRenderNode = config.modules.system.graphics.nvidia.prime.igpuRenderNode;
 in
 {
   options = {
@@ -52,7 +53,7 @@ in
           # NVENC (this build has no CUDA) and Vulkan, and what those tries
           # leave open keeps the RTX out of D3 until the next probe.
           encoder = "vaapi";
-          adapter_name = "/dev/dri/renderD128";
+          adapter_name = lib.mkIf (igpuRenderNode != null) igpuRenderNode;
         };
 
         applications = {

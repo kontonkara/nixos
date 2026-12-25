@@ -48,6 +48,12 @@ in
         # ("ngl" was renamed to "gl" in GTK 4.20 and now warns.)
         GSK_RENDERER = "gl";
       }
+      // lib.optionalAttrs config.hardware.nvidia.prime.offload.enable {
+        # Keep Vulkan/wgpu apps (Zed, ArtCraft, WFHelper, OBS) from probing the
+        # NVIDIA ICD and waking the RTX out of D3cold. Offloaded launchers
+        # (nvidia-offload, DaVinci Resolve, PrismLauncher, Warframe) clear it.
+        VK_LOADER_DRIVERS_DISABLE = "*nvidia*";
+      }
       // lib.optionalAttrs cfg.gaming.enable {
         # The NVIDIA driver prunes its shader cache at 1 GiB, wiping Steam's
         # precompiled Fossilize caches; its README says to raise it globally.

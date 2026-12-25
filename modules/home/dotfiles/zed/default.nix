@@ -10,7 +10,9 @@ let
   colors = hmConfig.lib.stylix.colors;
   accent = colors.withHashtag.${config.modules.home.stylix.accent};
 
-  zedPatched =
+  # Global VK_LOADER_DRIVERS_DISABLE keeps Zed's wgpu adapter search off the
+  # RTX; terminal processes use nvidia-offload just like any other shell.
+  zed =
     (pkgs.zed-editor.override {
       # Only needed on machines other Zed clients connect to.
       buildRemoteServer = false;
@@ -24,26 +26,6 @@ let
         # test-support features) only to run the `zed` crate's own tests.
         doCheck = false;
       });
-
-  # Zed (wgpu/Vulkan) already picks the compositor's GPU, but enumerating
-  # adapters loads every Vulkan ICD, and the NVIDIA one pulls the RTX out of
-  # D3cold. An inherited __NV_PRIME_RENDER_OFFLOAD=1 would still load the
-  # NVIDIA optimus layer (and NVIDIA's EGL), so it is reset too.
-  zed = pkgs.symlinkJoin {
-    name = "zed-editor-igpu-${lib.getVersion zedPatched}";
-    paths = [
-      zedPatched
-    ];
-    nativeBuildInputs = [
-      pkgs.makeWrapper
-    ];
-    postBuild = ''
-      rm $out/bin/zeditor
-      makeWrapper ${lib.getExe zedPatched} $out/bin/zeditor \
-        --set VK_LOADER_DRIVERS_DISABLE '*nvidia*' \
-        --set __NV_PRIME_RENDER_OFFLOAD 0
-    '';
-  };
 in
 {
   options = {
@@ -260,11 +242,6 @@ in
                     program = "${pkgs.fish}/bin/fish";
                   };
                   blinking = "on";
-                  env = {
-                    # Empty disables the loader filter again, so Vulkan apps
-                    # started from Zed's terminal still see the RTX.
-                    VK_LOADER_DRIVERS_DISABLE = "";
-                  };
                 };
                 languages = {
                   Nix = {

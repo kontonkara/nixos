@@ -12,30 +12,6 @@ let
   appId = "ru.yandex.Browser.Corporate";
   hm = config.home-manager.users.${username} or null;
 
-  # hardware.nvidia.prime bus IDs are "PCI:bus:device:function" in decimal,
-  # optionally "PCI:bus@domain:device:function"; /dev/dri/by-path wants hex.
-  busIdToRenderNode =
-    busId:
-    let
-      parts = lib.splitString ":" busId;
-      busAndDomain = lib.splitString "@" (lib.elemAt parts 1);
-      bus = lib.head busAndDomain;
-      domain = if lib.length busAndDomain > 1 then lib.elemAt busAndDomain 1 else "0";
-      hex =
-        width: value:
-        lib.fixedWidthString width "0" (lib.toLower (lib.toHexString (lib.toInt value)));
-    in
-    "/dev/dri/by-path/pci-${hex 4 domain}:${hex 2 bus}:${hex 2 (lib.elemAt parts 2)}.${hex 1 (lib.elemAt parts 3)}-render";
-
-  prime = config.hardware.nvidia.prime;
-  primaryGpuBusId =
-    if prime.amdgpuBusId != "" then
-      prime.amdgpuBusId
-    else if prime.intelBusId != "" then
-      prime.intelBusId
-    else
-      null;
-
   # Home Manager settings that may be absent or partially set.
   hmIconTheme =
     if hm != null && hm.gtk.enable && hm.gtk.iconTheme != null then hm.gtk.iconTheme.package else null;
@@ -140,7 +116,7 @@ in
 
           renderNode = lib.mkOption {
             type = lib.types.nullOr lib.types.str;
-            default = lib.mapNullable busIdToRenderNode primaryGpuBusId;
+            default = config.modules.system.graphics.nvidia.prime.igpuRenderNode;
             defaultText = lib.literalMD "the PRIME iGPU's render node, if PRIME is configured";
             example = "/dev/dri/by-path/pci-0000:06:00.0-render";
             description = ''
@@ -207,22 +183,25 @@ in
     environment.systemPackages = [ cfg.package ];
 
     # requireFile debs can't be fetched again, and nothing else keeps them
-    # alive: nh-clean deleted both on 2026-09-28. The sandbox reads
-    # managed_policies.json from the customisation while evaluating, so
-    # without them the whole system stopped evaluating.
+    # alive across GC (nh-clean deleted both on 2026-09-28).
     system.extraDependencies = [
       cfg.package.unwrapped.src
       cfg.package.customisation.src
     ];
 
-    xdg.mime.defaultApplications = lib.mkIf cfg.makeDefaultBrowser {
-      "text/html" = "${appId}.desktop";
-      "application/xhtml+xml" = "${appId}.desktop";
-      "x-scheme-handler/http" = "${appId}.desktop";
-      "x-scheme-handler/https" = "${appId}.desktop";
+    xdg = {
+      mime = {
+        enable = lib.mkDefault true;
+        defaultApplications = lib.mkIf cfg.makeDefaultBrowser {
+          "text/html" = "${appId}.desktop";
+          "application/xhtml+xml" = "${appId}.desktop";
+          "x-scheme-handler/http" = "${appId}.desktop";
+          "x-scheme-handler/https" = "${appId}.desktop";
+        };
+      };
+      icons = {
+        enable = lib.mkDefault true;
+      };
     };
-
-    xdg.icons.enable = lib.mkDefault true;
-    xdg.mime.enable = lib.mkDefault true;
   };
 }

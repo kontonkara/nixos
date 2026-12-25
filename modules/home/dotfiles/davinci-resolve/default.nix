@@ -17,6 +17,7 @@ let
     postBuild = ''
       rm $out/bin/davinci-resolve
       makeWrapper ${pkgs.davinci-resolve}/bin/davinci-resolve $out/bin/davinci-resolve \
+        --unset VK_LOADER_DRIVERS_DISABLE \
         --set __NV_PRIME_RENDER_OFFLOAD 1 \
         --set __NV_PRIME_RENDER_OFFLOAD_PROVIDER NVIDIA-G0 \
         --set __GLX_VENDOR_LIBRARY_NAME nvidia \

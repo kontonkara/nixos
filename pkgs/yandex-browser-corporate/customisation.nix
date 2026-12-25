@@ -5,7 +5,7 @@
   dpkg,
 }:
 
-stdenvNoCC.mkDerivation (finalAttrs: {
+stdenvNoCC.mkDerivation {
   pname = "yandex-browser-customisation";
   version = "0.2607.2810.4042";
 
@@ -55,4 +55,4 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
     platforms = [ "x86_64-linux" ];
   };
-})
+}

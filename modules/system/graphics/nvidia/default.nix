@@ -1,7 +1,23 @@
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   cfg = config.modules.system.graphics.nvidia;
+
+  # hardware.nvidia.prime bus IDs are "PCI:bus:device:function" in decimal,
+  # optionally "PCI:bus@domain:device:function"; sysfs and /dev/dri/by-path
+  # want hex "dddd:bb:dd.f".
+  busIdToPciAddress =
+    busId:
+    let
+      parts = lib.splitString ":" busId;
+      busAndDomain = lib.splitString "@" (lib.elemAt parts 1);
+      bus = lib.head busAndDomain;
+      domain = if lib.length busAndDomain > 1 then lib.elemAt busAndDomain 1 else "0";
+      hex =
+        width: value:
+        lib.fixedWidthString width "0" (lib.toLower (lib.toHexString (lib.toInt value)));
+    in
+    "${hex 4 domain}:${hex 2 bus}:${hex 2 (lib.elemAt parts 2)}.${hex 1 (lib.elemAt parts 3)}";
 in
 {
   options = {
@@ -27,6 +43,30 @@ in
                 type = lib.types.str;
                 example = "PCI:1:0:0";
                 description = "PCI bus ID of the NVIDIA dGPU used for offload.";
+              };
+
+              igpuRenderNode = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                internal = true;
+                readOnly = true;
+                default =
+                  if cfg.enable && cfg.prime.amdgpuBusId != "" then
+                    "/dev/dri/by-path/pci-${busIdToPciAddress cfg.prime.amdgpuBusId}-render"
+                  else
+                    null;
+                description = "Deterministic /dev/dri/by-path render node of the PRIME iGPU.";
+              };
+
+              nvidiaPciAddress = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                internal = true;
+                readOnly = true;
+                default =
+                  if cfg.enable && cfg.prime.nvidiaBusId != "" then
+                    busIdToPciAddress cfg.prime.nvidiaBusId
+                  else
+                    null;
+                description = "Hex PCI sysfs address (dddd:bb:dd.f) of the PRIME NVIDIA dGPU.";
               };
             };
           };
@@ -80,7 +120,8 @@ in
     hardware = {
       nvidia = {
         open = true;
-        nvidiaSettings = true;
+        # X11 GTK tool; unusable on Wayland/niri with PRIME offload.
+        nvidiaSettings = false;
         # 615 opened the device's sysfs config from its probe kthread, where
         # Linux 7.3+ gives no real root, and runtime D3 turned "Not
         # supported"; the CachyOS patch opened it from the userspace root.
@@ -108,11 +149,24 @@ in
         prime = {
           offload = {
             enable = true;
-            enableOffloadCmd = true;
+            # Replaced below with a wrapper that also clears
+            # VK_LOADER_DRIVERS_DISABLE set by modules.system.environment.
+            enableOffloadCmd = false;
           };
           inherit (cfg.prime) amdgpuBusId nvidiaBusId;
         };
       };
     };
+
+    environment.systemPackages = [
+      (pkgs.writeShellScriptBin "nvidia-offload" ''
+        unset VK_LOADER_DRIVERS_DISABLE
+        export __NV_PRIME_RENDER_OFFLOAD=1
+        export __NV_PRIME_RENDER_OFFLOAD_PROVIDER=NVIDIA-G0
+        export __GLX_VENDOR_LIBRARY_NAME=nvidia
+        export __VK_LAYER_NV_optimus=NVIDIA_only
+        exec "$@"
+      '')
+    ];
   };
 }

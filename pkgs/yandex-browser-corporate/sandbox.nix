@@ -78,20 +78,26 @@ let
     '') extraRootCertificates}
   '';
 
-  managedPolicies = pkgs.writeText "managed_policies.json" (
-    builtins.toJSON (
-      {
-        # Tray keep-alive is more trouble than worth in a sandbox.
-        BackgroundModeEnabled = false;
-        # The sandbox cannot see or change the host's default browser;
-        # that is set declaratively (makeDefaultBrowser) instead.
-        DefaultBrowserSettingEnabled = false;
-      }
-
-      // (builtins.fromJSON (builtins.readFile "${customisation}/managed/managed_policies.json"))
-      // extraManagedPolicies
-    )
+  defaultManagedPolicies = pkgs.writeText "default-managed-policies.json" (
+    builtins.toJSON {
+      # Tray keep-alive is more trouble than worth in a sandbox.
+      BackgroundModeEnabled = false;
+      # The sandbox cannot see or change the host's default browser;
+      # that is set declaratively (makeDefaultBrowser) instead.
+      DefaultBrowserSettingEnabled = false;
+    }
   );
+
+  extraManagedPoliciesJson = pkgs.writeText "extra-managed-policies.json" (
+    builtins.toJSON extraManagedPolicies
+  );
+
+  managedPolicies = pkgs.runCommandLocal "managed_policies.json" { } ''
+    ${lib.getExe pkgs.jq} -s '.[0] + .[1] + .[2]' \
+      ${defaultManagedPolicies} \
+      ${customisation}/${customisation.managedPoliciesSubpath} \
+      ${extraManagedPoliciesJson} > "$out"
+  '';
 
   waylandWireSanitizer = pkgs.stdenv.mkDerivation {
     pname = "yandex-browser-wayland-wire-sanitizer";
@@ -395,82 +401,84 @@ mkNixPak {
           x11 = false;
         };
 
-        bind.rw = [
-          # Shared by every launch: Chromium's SingletonSocket dir and the
-          # launcher's flock must survive so a second start forwards to the
-          # first instance.
-          [
-            (sloth.mkdir (runtimePath "/app/${runtimeSubdir}/tmp"))
-            "/tmp"
-          ]
-          # Persistent synthetic HOME (like ~/.var/app/<id>): profile, Mesa
-          # shader cache, fontconfig cache, NSS certificate DB. The real home
-          # is neither visible nor named.
-          [
-            (sloth.mkdir (hostPath persistentHome))
-            sandboxHome
-          ]
-        ]
-        # Pre-existing profile locations stay where they are on the host.
-        ++ lib.mapAttrsToList (inner: outer: [
-          (hostPath outer)
-          (home "/${inner}")
-        ]) homeBinds
-        ++ [
-          [
-            (sloth.mkdir (hostPath downloadDir))
-            (home "/downloads")
-          ]
-          # Only documents granted to this app, as Flatpak does.
-          [
-            (runtimePath "/doc/by-app/${appId}")
-            (runtimePath "/doc")
-          ]
-        ];
-
-        bind.ro = [
-          licenseSeedPath
-          [
-            "${partnerData}/var/lib/yandex/browser"
-            "/var/lib/yandex/browser"
-          ]
-          [
-            "${browserEnv}/etc/opt/yandex/browser"
-            "/etc/opt/yandex/browser"
-          ]
-          [
-            "${spoofedMachineId}"
-            "/etc/machine-id"
-          ]
-          [
-            "${graphicsDriver}"
-            "/run/opengl-driver"
-          ]
-          # libdrm/Mesa identify the GPU through sysfs. Only the GPUs' own
-          # device directories (found by the entrypoint): the rest of the PCI
-          # tree carries NIC MAC addresses and disk/USB serial numbers.
-          "/sys/dev/char"
-        ]
-        ++ map (
-          slot: sloth.envOr "YANDEX_BROWSER_GPU_SYSFS_${toString slot}" "/nonexistent"
-        ) (lib.range 0 3)
-        ++ lib.optionals hostFonts [
-          [
-            "${fontconfigEtc}"
-            "/etc/fonts"
-          ]
-        ];
-
-        bind.dev =
-          if renderNode == null then
-            [ "/dev/dri" ]
-          else
+        bind = {
+          rw = [
+            # Shared by every launch: Chromium's SingletonSocket dir and the
+            # launcher's flock must survive so a second start forwards to the
+            # first instance.
             [
+              (sloth.mkdir (runtimePath "/app/${runtimeSubdir}/tmp"))
+              "/tmp"
+            ]
+            # Persistent synthetic HOME (like ~/.var/app/<id>): profile, Mesa
+            # shader cache, fontconfig cache, NSS certificate DB. The real home
+            # is neither visible nor named.
+            [
+              (sloth.mkdir (hostPath persistentHome))
+              sandboxHome
+            ]
+          ]
+          # Pre-existing profile locations stay where they are on the host.
+          ++ lib.mapAttrsToList (inner: outer: [
+            (hostPath outer)
+            (home "/${inner}")
+          ]) homeBinds
+          ++ [
+            [
+              (sloth.mkdir (hostPath downloadDir))
+              (home "/downloads")
+            ]
+            # Only documents granted to this app, as Flatpak does.
+            [
+              (runtimePath "/doc/by-app/${appId}")
+              (runtimePath "/doc")
+            ]
+          ];
+
+          ro = [
+            licenseSeedPath
+            [
+              "${partnerData}/var/lib/yandex/browser"
+              "/var/lib/yandex/browser"
+            ]
+            [
+              "${browserEnv}/etc/opt/yandex/browser"
+              "/etc/opt/yandex/browser"
+            ]
+            [
+              "${spoofedMachineId}"
+              "/etc/machine-id"
+            ]
+            [
+              "${graphicsDriver}"
+              "/run/opengl-driver"
+            ]
+            # libdrm/Mesa identify the GPU through sysfs. Only the GPUs' own
+            # device directories (found by the entrypoint): the rest of the PCI
+            # tree carries NIC MAC addresses and disk/USB serial numbers.
+            "/sys/dev/char"
+          ]
+          ++ map (
+            slot: sloth.envOr "YANDEX_BROWSER_GPU_SYSFS_${toString slot}" "/nonexistent"
+          ) (lib.range 0 3)
+          ++ lib.optionals hostFonts [
+            [
+              "${fontconfigEtc}"
+              "/etc/fonts"
+            ]
+          ];
+
+          dev =
+            if renderNode == null then
+              [ "/dev/dri" ]
+            else
               [
-                renderNode
-                "/dev/dri/renderD128"
-              ]
-            ];
+                [
+                  renderNode
+                  "/dev/dri/renderD128"
+                ]
+              ];
+        };
 
         env = {
           HOME = sandboxHome;
