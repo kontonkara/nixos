@@ -44,6 +44,8 @@ in
               (bottles.override { removeWarningPopup = true; })
               kdePackages.kdenlive
               nvtop
+              mistral-vibe
+              grok-build
             ];
           };
         };

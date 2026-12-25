@@ -175,7 +175,7 @@
       services = {
         gvfs.enable = true;
         power-profiles-daemon.enable = true;
-        searxng.enable = true;
+        searxng.enable = false;
         smartd.enable = true;
         sing-box.enable = true;
         sunshine.enable = true;
