@@ -1,4 +1,4 @@
-{ config, lib, pkgs, inputs, username, ... }:
+{ config, lib, username, ... }:
 
 let
   cfg = config.modules.home.codex;

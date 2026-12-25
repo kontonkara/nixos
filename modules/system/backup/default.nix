@@ -1,4 +1,4 @@
-{ config, lib, pkgs, inputs, username, ... }:
+{ config, lib, pkgs, username, ... }:
 
 let
   cfg = config.modules.system.backup;
@@ -87,11 +87,11 @@ in
     # its data while apps (Steam) may be using it.
     home-manager = {
       users = {
-        ${username} = { config, ... }: {
+        ${username} = { config, lib, ... }: {
           home = {
             activation = {
               backupHomeSubvolumes = lib.mkIf (cfg.homeSubvolumes != [ ]) (
-                inputs.home-manager.lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+                lib.hm.dag.entryAfter [ "writeBoundary" ] ''
                   if [ "$(stat -f -c %T "$HOME")" = btrfs ]; then
                     for path in ${
                       lib.escapeShellArgs (map (path: "${config.home.homeDirectory}/${path}") cfg.homeSubvolumes)

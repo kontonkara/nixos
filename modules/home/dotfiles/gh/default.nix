@@ -1,4 +1,4 @@
-{ config, lib, pkgs, inputs, username, ... }:
+{ config, lib, pkgs, username, ... }:
 
 let
   cfg = config.modules.home.gh;
@@ -17,7 +17,7 @@ in
   config = lib.mkIf cfg.enable {
     home-manager = {
       users = {
-        ${username} = {
+        ${username} = { lib, ... }: {
           home = {
             # Not programs.gh: its config.yml is a read-only link into the
             # store, and `gh auth login` writes that file as it logs in.
@@ -30,7 +30,7 @@ in
             # once the old generation's links are gone. The remotes are SSH
             # ones, with the key git signs with.
             activation = {
-              ghGitProtocol = inputs.home-manager.lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+              ghGitProtocol = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
                 run ${lib.getExe pkgs.gh} config set git_protocol ssh
               '';
             };

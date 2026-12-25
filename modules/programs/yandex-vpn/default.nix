@@ -180,13 +180,13 @@ let
         exit 0
       fi
 
-      # The socket exists while yavpn.service runs (from plugging the token
-      # in to pulling it out).
-      while true; do
+      # Activated by yavpn-agent.path when OpenVPN creates the socket; stay
+      # attached across UDP/TCP retries and exit once yavpn.service stops.
+      while systemctl is-active --quiet yavpn.service || [ -S ${socket} ]; do
         if [ -S ${socket} ]; then
           socat UNIX-CONNECT:${socket} EXEC:"$0 --session" || true
         fi
-        sleep 1
+        sleep 0.5
       done
     '';
   };
@@ -308,10 +308,24 @@ in
       };
 
       user = {
+        paths = {
+          yavpn-agent = {
+            description = "Watch for the office VPN management socket";
+            wantedBy = [ "graphical-session.target" ];
+            partOf = [ "graphical-session.target" ];
+            after = [ "graphical-session.target" ];
+            unitConfig = {
+              ConditionUser = username;
+            };
+            pathConfig = {
+              PathExists = socket;
+            };
+          };
+        };
+
         services = {
           yavpn-agent = {
             description = "PIN prompt and notifications for the office VPN";
-            wantedBy = [ "graphical-session.target" ];
             partOf = [ "graphical-session.target" ];
             after = [ "graphical-session.target" ];
             unitConfig = {
@@ -320,6 +334,7 @@ in
             serviceConfig = {
               ExecStart = lib.getExe agent;
               Restart = "on-failure";
+              RestartSec = "1s";
             };
           };
         };

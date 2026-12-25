@@ -1,4 +1,4 @@
-{ config, lib, pkgs, inputs, username, ... }:
+{ config, lib, pkgs, username, ... }:
 
 let
   cfg = config.modules.home.obsidian;
@@ -41,7 +41,7 @@ in
   config = lib.mkIf cfg.enable {
     home-manager = {
       users = {
-        ${username} = {
+        ${username} = { lib, ... }: {
           programs = {
             obsidian = {
               enable = true;
@@ -54,7 +54,7 @@ in
           home = {
             activation = {
               obsidianStylix = lib.mkIf (hmStylix.enable && hmStylix.targets.obsidian.enable) (
-                inputs.home-manager.lib.hm.dag.entryAfter [ "obsidian" ] ''
+                lib.hm.dag.entryAfter [ "obsidian" ] ''
                   obsidianConfig="${hmConfig.xdg.configHome}/obsidian/obsidian.json"
                   if [ -f "$obsidianConfig" ]; then
                     ${lib.getExe pkgs.jq} -r '.vaults[]?.path' "$obsidianConfig" | while IFS= read -r vault; do

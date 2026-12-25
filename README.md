@@ -3,7 +3,7 @@
 ❄️ my nixos configuration
 
 A flake for `alpha`, an MSI Alpha 17 C7VG (Ryzen 9 7940HX, Radeon 610M with an
-RTX 4070 over PRIME): niri with the okaeri shell, Home Manager, stylix
+RTX 4070 over PRIME): niri with the yokoso shell, Home Manager, stylix
 (Catppuccin Mocha with a peach accent) and sops-nix.
 
 ## Layout
@@ -24,12 +24,12 @@ modules/
                     yandex-browser-corporate, …
   home/             Home Manager, set from NixOS modules through
                     home-manager.users.<name>
-    desktop/          niri, okaeri, stylix, gtk, xdg, dconf
+    desktop/          niri, yokoso, stylix, gtk, xdg, dconf
     dotfiles/         one module per configured tool
     apps/             plain packages without settings
 users/            accounts
-pkgs/             local packages: yandex-browser-corporate, msi-ec,
-                  iwlwifi-lar
+pkgs/             local packages: yandex-browser-corporate, wfhelper,
+                  jacarta-pkcs11, msi-ec, iwlwifi-lar, antigravity-cli
 secrets/          sops-encrypted secrets
 ```
 

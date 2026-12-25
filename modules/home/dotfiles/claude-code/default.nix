@@ -9,22 +9,27 @@ let
   # model and context usage. Fish-style directory: parents shortened to one
   # letter, last three components kept in full.
   statusline = pkgs.writeShellScript "claude-statusline" ''
-    export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.gawk pkgs.git pkgs.gnused pkgs.jq ]}
-    input=$(cat)
-    cwd=$(echo "$input" | jq -r '.workspace.current_dir // .cwd')
-    model=$(echo "$input" | jq -r '.model.display_name // empty')
-    used=$(echo "$input" | jq -r '.context_window.used_percentage // empty')
+    export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.gawk pkgs.git pkgs.jq ]}
+    {
+      IFS= read -r cwd
+      IFS= read -r model
+      IFS= read -r used
+    } < <(jq -r '(.workspace.current_dir // .cwd // ""), (.model.display_name // ""), (.context_window.used_percentage // "" | tostring)')
 
-    dir=$(printf '%s' "$cwd" | sed "s|^$HOME|~|" | awk -F/ '{
-      n = NF; out = ""
+    dir=$(awk -v home="$HOME" -v path="$cwd" 'BEGIN {
+      if (home != "" && index(path, home) == 1) {
+        rest = substr(path, length(home) + 1)
+        if (rest == "" || substr(rest, 1, 1) == "/") path = "~" rest
+      }
+      n = split(path, parts, "/")
+      out = ""
       for (i = 1; i <= n; i++) {
-        p = $i
+        p = parts[i]
         if (i <= n - 3 && i > 1 && length(p) > 1) p = substr(p, 1, 1)
         out = (i == 1) ? p : out "/" p
       }
-      print out
+      print (out == "" ? "/" : out)
     }')
-    [ -z "$dir" ] && dir=/
 
     printf '\033[36m%s\033[0m' "$dir"
 

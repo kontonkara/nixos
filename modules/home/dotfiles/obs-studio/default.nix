@@ -1,4 +1,4 @@
-{ config, lib, pkgs, inputs, username, ... }:
+{ config, lib, pkgs, username, ... }:
 
 let
   cfg = config.modules.home.obs-studio;
@@ -36,7 +36,7 @@ in
   config = lib.mkIf cfg.enable {
     home-manager = {
       users = {
-        ${username} = {
+        ${username} = { lib, ... }: {
           programs = {
             obs-studio = {
               enable = true;
@@ -83,7 +83,7 @@ in
           # quits, which undoes a switch made while it's open until the next.
           home = {
             activation = {
-              obsTheme = inputs.home-manager.lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+              obsTheme = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
                 run mkdir -p "${hmConfig.xdg.configHome}/obs-studio"
                 run ${lib.getExe pkgs.crudini} --ini-options=nospace --set \
                   "${hmConfig.xdg.configHome}/obs-studio/user.ini" Appearance Theme ${theme}

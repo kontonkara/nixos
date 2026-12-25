@@ -1,5 +1,3 @@
-{ ... }:
-
 {
   networking = {
     hostName = "alpha";
@@ -140,6 +138,7 @@
           ".cache"
           ".local/share/Steam/steamapps/common"
           ".local/share/Steam/steamapps/shadercache"
+          ".local/share/bottles"
         ];
       };
       bluetooth.enable = true;

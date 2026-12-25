@@ -1,4 +1,4 @@
-{ config, lib, pkgs, inputs, username, ... }:
+{ config, lib, pkgs, username, ... }:
 
 let
   cfg = config.modules.home.keepassxc;
@@ -20,7 +20,7 @@ in
   config = lib.mkIf cfg.enable {
     home-manager = {
       users = {
-        ${username} = {
+        ${username} = { lib, ... }: {
           programs = {
             # Installs the Firefox native-messaging host. No settings: HM
             # would make keepassxc.ini a read-only store link. Its SSH agent
@@ -40,7 +40,7 @@ in
           home = {
             activation = {
               keepassxcTheme = lib.mkIf (hmStylix.enable && hmStylix.targets.qt.enable) (
-                inputs.home-manager.lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+                lib.hm.dag.entryAfter [ "writeBoundary" ] ''
                   run mkdir -p "${hmConfig.xdg.configHome}/keepassxc"
                   run ${lib.getExe pkgs.crudini} --ini-options=nospace --set \
                     "${hmConfig.xdg.configHome}/keepassxc/keepassxc.ini" GUI ApplicationTheme classic

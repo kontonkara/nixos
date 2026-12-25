@@ -29,14 +29,9 @@ in
           programs = {
             vscode = {
               enable = true;
-              # GPU rendering on Wayland; the radeonsi page fault it hit here
-              # (0x3f800000, SQC) is fixed in Mesa 26.2.5.
-              # Zed stays the default editor.
-              package = pkgs.vscode.override {
-                commandLineArgs = [
-                  "--ozone-platform=wayland"
-                ];
-              };
+              # NIXOS_OZONE_WL enables Wayland GPU rendering in the nixpkgs
+              # wrapper; the radeonsi page fault it hit here (0x3f800000, SQC)
+              # is fixed in Mesa 26.2.5. Zed stays the default editor.
               mutableExtensionsDir = false;
 
               argvSettings = {
