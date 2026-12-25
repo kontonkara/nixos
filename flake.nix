@@ -5,8 +5,10 @@
     };
     chaotic = {
       url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
-      # No nixpkgs follows: nyx-overlay builds its packages on nyx's own
-      # nixpkgs pin, and nyx-cache only holds kernels built from that pin.
+      # The kernel is built locally (lean + built-in amdgpu) through
+      # chaotic.overlays.default, so follow our nixpkgs instead of carrying a
+      # duplicate nixpkgs pin for nyx-cache.
+      inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
     sops-nix = {
@@ -24,13 +26,11 @@
     nixpak = {
       url = "github:nixpak/nixpak";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "llm-agents/flake-parts";
     };
     niri = {
-      url = "github:sodiboo/niri-flake";
-      inputs.nixpkgs.follows = "nixpkgs";
-      # pkgs.niri-unstable is what the niri module uses; niri-flake's own
-      # pin of it lags behind upstream, so track niri main directly.
-      inputs.niri-unstable.url = "github:niri-wm/niri";
+      url = "github:niri-wm/niri";
+      flake = false;
     };
     llm-agents = {
       url = "github:numtide/llm-agents.nix/811c205ef60d81ebd4dae2b4d9263cedd2a69548";
@@ -49,6 +49,7 @@
       # master tracks nixos-unstable (release-XX.YY branches follow stable).
       url = "github:nix-community/stylix";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "llm-agents/flake-parts";
     };
     spicetify-nix = {
       url = "github:Gerg-L/spicetify-nix";
@@ -69,7 +70,7 @@
   };
 
   outputs =
-    { nixpkgs, chaotic, sops-nix, disko, home-manager, niri, ... }@inputs:
+    { nixpkgs, sops-nix, disko, home-manager, ... }@inputs:
     let
       inherit (nixpkgs) lib;
 
@@ -105,8 +106,6 @@
             sharedModules
             ++ hostModules host
             ++ [
-              chaotic.nixosModules.nyx-overlay
-              niri.nixosModules.niri
               sops-nix.nixosModules.sops
               disko.nixosModules.disko
               home-manager.nixosModules.home-manager

@@ -3,9 +3,11 @@
 let
   cfg = config.modules.home.niri;
 
-  # Layout colors come from stylix's palette like the rest of the desktop;
-  # niri-flake's stylix target only covers the border and the cursor.
-  palette = config.home-manager.users.${username}.lib.stylix.colors;
+  hm = config.home-manager.users.${username};
+  hmStylix = hm.stylix;
+
+  # Layout colors come from stylix's palette like the rest of the desktop.
+  palette = hm.lib.stylix.colors;
   colors = palette.withHashtag;
   accent = colors.${config.modules.home.stylix.accent};
 
@@ -14,6 +16,136 @@ let
       channel: palette."${config.modules.home.stylix.accent}-dec-${channel}"
     ) [ "r" "g" "b" ];
   };
+
+  layout = import ./layout.nix { inherit colors accent; };
+
+  # Track niri main on top of nixpkgs' packaging (which already builds against
+  # libdisplay-info_0_3), plus our scaling-mode patch.
+  niriDate =
+    let
+      raw = inputs.niri.lastModifiedDate or "19700101";
+    in
+    "${builtins.substring 0 4 raw}-${builtins.substring 4 2 raw}-${builtins.substring 6 2 raw}";
+  niriRev = inputs.niri.shortRev or "dirty";
+
+  niriPackage = pkgs.niri.overrideAttrs (old: {
+    version = "unstable-${niriDate}-${niriRev}";
+    src = inputs.niri;
+    cargoHash = null;
+    cargoDeps = pkgs.rustPlatform.importCargoLock {
+      lockFile = "${inputs.niri}/Cargo.lock";
+      allowBuiltinFetchGit = true;
+    };
+    # Adds the `scaling-mode` output option and `niri msg output <name> scaling-mode`.
+    # Must be rebased when flake.lock bumps niri.
+    patches = (old.patches or [ ]) ++ [ ./niri-scaling-mode.patch ];
+    env = (old.env or { }) // {
+      NIRI_BUILD_COMMIT = niriRev;
+    };
+    # versionCheckHook compares against Cargo.toml's release version, not the
+    # unstable snapshot version string.
+    doInstallCheck = false;
+  });
+
+  renderMode =
+    mode:
+    let
+      refresh =
+        if mode ? refresh && mode.refresh != null then "@${toString mode.refresh}" else "";
+    in
+    "${toString mode.width}x${toString mode.height}${refresh}";
+
+  renderOutput =
+    name: out:
+    let
+      lines =
+        lib.optional (out ? scale) "scale ${toString out.scale}"
+        ++ lib.optional (out ? transform) ''transform "${out.transform}"''
+        ++ lib.optional (out ? position) "position x=${toString out.position.x} y=${toString out.position.y}"
+        ++ lib.optional (out ? mode) ''mode "${renderMode out.mode}"''
+        ++ lib.optional (out.variable-refresh-rate or false) "variable-refresh-rate"
+        ++ lib.optional (cfg.stretch != null && cfg.stretch.output == name) ''scaling-mode "full"'';
+    in
+    ''
+      output ${builtins.toJSON name} {
+      ${lib.concatMapStringsSep "\n" (line: "    ${line}") lines}
+      }
+    '';
+
+  cursorBlock = lib.optionalString (hmStylix.enable && hmStylix.cursor != null) ''
+    cursor {
+        xcursor-theme ${builtins.toJSON hmStylix.cursor.name}
+        xcursor-size ${toString hmStylix.cursor.size}
+    }
+  '';
+
+  stretchBinds = lib.optionalString (cfg.stretch != null) ''
+        Mod+Shift+9 { spawn "niri" "msg" "output" ${builtins.toJSON cfg.stretch.output} "custom-mode" ${builtins.toJSON cfg.stretch.mode}; }
+        Mod+Shift+0 { spawn "niri" "msg" "output" ${builtins.toJSON cfg.stretch.output} "mode" ${builtins.toJSON cfg.stretch.native}; }
+  '';
+
+  rawConfig = pkgs.writeText "niri-config-raw.kdl" ''
+    ${builtins.readFile ./input.kdl}
+
+    ${lib.concatStringsSep "\n" (lib.mapAttrsToList renderOutput cfg.outputs)}
+
+    screenshot-path "~/pictures/screenshots/%Y-%m-%dT%H:%M:%S.png"
+
+    ${layout}
+
+    ${cursorBlock}
+
+    hotkey-overlay {
+        skip-at-startup
+    }
+
+    binds {
+    ${builtins.readFile ./binds.kdl}
+    ${stretchBinds}
+    ${cfg.extraBinds}
+    }
+
+    ${builtins.readFile ./rules.kdl}
+
+    ${decoration}
+
+    debug {
+        // Lets notification actions and tray clicks focus apps (Telegram,
+        // Electron) that send activation tokens with invalid serials.
+        honor-xdg-activation-with-invalid-serial
+    }
+
+    // Its highlight defaults to a flat gray. Urgent windows stay base03, as on
+    // the borders; the corners match the bar.
+    recent-windows {
+        highlight {
+            active-color "${accent}"
+            urgent-color "${colors.base03}"
+            corner-radius 4.0
+        }
+    }
+
+    // Lighter Dual-Kawase blur tuned for the 2-CU Radeon 610M iGPU:
+    // 1 pass cuts FBO switches 3x while offset 2.5 keeps glass readable.
+    blur {
+        passes 1
+        offset 2.5
+        noise 0.0
+        saturation 1.2
+    }
+
+    // What yokoso needs of niri: the shell keeps this file itself.
+    include "~/.local/state/yokoso/niri.kdl" optional=true
+  '';
+
+  validatedConfig = pkgs.runCommandLocal "niri-config.kdl"
+    {
+      nativeBuildInputs = [ config.programs.niri.package ];
+    }
+    ''
+      niri validate -c ${rawConfig}
+      cp ${rawConfig} "$out"
+    '';
 in
 {
   options = {
@@ -35,7 +167,7 @@ in
                 };
               };
             };
-            description = "niri-flake output settings per connector.";
+            description = "niri output settings per connector.";
           };
 
           stretch = lib.mkOption {
@@ -65,172 +197,50 @@ in
             default = null;
             description = "Stretched 4:3 on one output, scaled to the full panel.";
           };
+
+          extraBinds = lib.mkOption {
+            type = lib.types.lines;
+            default = "";
+            description = "Additional KDL bind lines appended to the binds block.";
+          };
         };
       };
     };
   };
 
-  # niri-flake is imported for every host (flake.nix), and its Home Manager
-  # module defaults programs.niri.package to the make-niri build, which needs
-  # the libdisplay-info alias even when niri is off.
-  config = lib.mkMerge [
-    {
-      nixpkgs.overlays = [
-        # niri-flake's make-niri still requires libdisplay-info 0.2.0 and
-        # callPackage resolves the removed attr before any .override can run.
-        # niri builds fine against 0.3 — only the assert is stale.
-        (final: prev: {
-          libdisplay-info_0_2 = prev.libdisplay-info_0_3.overrideAttrs (o: {
-            version = "0.2.0";
-            __intentionallyOverridingVersion = true;
-          });
-        })
-      ];
-    }
-
-    (lib.mkIf cfg.enable {
-      nixpkgs.overlays = [ inputs.niri.overlays.niri ];
-
-      programs = {
-        niri = {
-          enable = true;
-          # Adds the `scaling-mode` output option and `niri msg output <name> scaling-mode`.
-          # Must be rebased when flake.lock bumps niri-unstable.
-          package = pkgs.niri-unstable.overrideAttrs (old: {
-            patches = (old.patches or [ ]) ++ [ ./niri-scaling-mode.patch ];
-          });
-        };
+  config = lib.mkIf cfg.enable {
+    programs = {
+      niri = {
+        enable = true;
+        package = niriPackage;
+        # Nautilus is not installed; the nixpkgs module maps FileChooser to
+        # the gtk portal automatically when this is false.
+        useNautilus = false;
       };
+    };
 
-      xdg = {
-        portal = {
-          enable = true;
-          xdgOpenUsePortal = true;
-          config = {
-            common = {
-              default = [ "gnome" ];
-            };
-            niri = {
-              default = lib.mkForce [
-                "gnome"
-                "gtk"
-              ];
-              # The GNOME portal's chooser is Nautilus, which isn't
-              # installed; the gtk portal draws a GTK 3 one.
-              "org.freedesktop.impl.portal.FileChooser" = [ "gtk" ];
-              "org.freedesktop.impl.portal.ScreenCast" = [ "gnome" ];
-              "org.freedesktop.impl.portal.Screenshot" = [ "gnome" ];
-              "org.freedesktop.impl.portal.Access" = [ "gnome" ];
-            };
-          };
-          # The GNOME portal comes from niri-flake's module (it goes with the
-          # xdp-gnome-screencast feature); listing it again doubled its D-Bus
-          # service files.
-          extraPortals = with pkgs; [
-            xdg-desktop-portal-gtk
-          ];
-        };
+    # nixpkgs' programs.niri + wayland-session already enable xdg.portal, add
+    # both xdg-desktop-portal-gnome and xdg-desktop-portal-gtk, and configure
+    # portals for niri (ScreenCast/Screenshot via gnome, FileChooser via gtk,
+    # Secret via gnome-keyring).
+    xdg = {
+      portal = {
+        xdgOpenUsePortal = true;
       };
+    };
 
-      home-manager = {
-        users = {
-          ${username} = { options, ... }: {
-            programs = {
-              niri = {
-                # niri-flake's settings schema has no `scaling-mode`, `recent-windows` or
-                # `recent-windows-close`, and niri doesn't merge duplicate sections, so
-                # append them to the rendered nodes.
-                config =
-                  let
-                    inherit (inputs.niri.lib) kdl;
-
-                    extraOutputNodes = lib.optionalAttrs (cfg.stretch != null) {
-                      ${cfg.stretch.output} = [ (kdl.leaf "scaling-mode" "full") ];
-                    };
-                    # The Alt-Tab switcher closes on the overview's spring.
-                    extraAnimationNodes = [
-                      (kdl.plain "recent-windows-close" [
-                        (kdl.leaf "spring" decoration.animations.overview-open-close.kind.spring)
-                      ])
-                    ];
-                    addExtra =
-                      node:
-                      if node.name == "output" then
-                        node // { children = node.children ++ extraOutputNodes.${lib.head node.arguments} or [ ]; }
-                      else if node.name == "animations" then
-                        node // { children = node.children ++ extraAnimationNodes; }
-                      else
-                        node;
-
-                    # Its highlight defaults to a flat gray. Urgent windows stay
-                    # base03, as on the borders; the corners match the bar.
-                    recentWindows = kdl.plain "recent-windows" [
-                      (kdl.plain "highlight" [
-                        (kdl.leaf "active-color" accent)
-                        (kdl.leaf "urgent-color" colors.base03)
-                        (kdl.leaf "corner-radius" 4.0)
-                      ])
-                    ];
-
-                    # Lighter Dual-Kawase blur tuned for the 2-CU Radeon 610M iGPU:
-                    # 1 pass cuts FBO switches 3x while offset 2.5 keeps glass readable.
-                    blur = kdl.plain "blur" [
-                      (kdl.leaf "passes" 1)
-                      (kdl.leaf "offset" 2.5)
-                      (kdl.leaf "noise" 0.0)
-                      (kdl.leaf "saturation" 1.2)
-                    ];
-
-                    # What yokoso needs of niri: the shell keeps this file itself.
-                    yokosoRules = kdl.leaf "include" [
-                      { optional = true; }
-                      "~/.local/state/yokoso/niri.kdl"
-                    ];
-                  in
-                  map addExtra (lib.remove null (lib.flatten options.programs.niri.config.default))
-                  ++ [
-                    recentWindows
-                    blur
-                    yokosoRules
-                  ];
-
-                settings =
-                  let
-                    rules = import ./rules.nix;
-                  in
-                  {
-                    input = import ./input.nix;
-                    inherit (cfg) outputs;
-                    layout = import ./layout.nix { inherit colors accent; };
-                    inherit (decoration) prefer-no-csd animations;
-                    inherit (rules) window-rules;
-                    binds =
-                      import ./binds.nix
-                      // lib.optionalAttrs (cfg.stretch != null) {
-                        "Mod+Shift+9".action.spawn = [ "niri" "msg" "output" cfg.stretch.output "custom-mode" cfg.stretch.mode ];
-                        "Mod+Shift+0".action.spawn = [ "niri" "msg" "output" cfg.stretch.output "mode" cfg.stretch.native ];
-                      };
-
-                    hotkey-overlay = {
-                      skip-at-startup = true;
-                    };
-                    xwayland-satellite = {
-                      enable = true;
-                    };
-                    screenshot-path = "~/pictures/screenshots/%Y-%m-%dT%H:%M:%S.png";
-
-                    debug = {
-                      # Lets notification actions and tray clicks focus apps
-                      # (Telegram, Electron) that send activation tokens with
-                      # invalid serials.
-                      honor-xdg-activation-with-invalid-serial = [ ];
-                    };
-                  };
+    home-manager = {
+      users = {
+        ${username} = {
+          xdg = {
+            configFile = {
+              "niri/config.kdl" = {
+                source = validatedConfig;
               };
             };
           };
         };
       };
-    })
-  ];
+    };
+  };
 }

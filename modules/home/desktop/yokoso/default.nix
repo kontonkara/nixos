@@ -13,24 +13,18 @@ in
       home = {
         yokoso = {
           enable = lib.mkEnableOption "yokoso desktop shell";
+
+          wallpaper = lib.mkOption {
+            type = lib.types.str;
+            default = "${hmConfig.home.homeDirectory}/pictures/wallpapers/clouds-3.jpg";
+            description = "Wallpaper path shared between the yokoso shell and greeter.";
+          };
         };
       };
     };
   };
 
   config = lib.mkIf cfg.enable {
-    # yokoso is the polkit agent; two registered agents would race for every
-    # prompt.
-    systemd = {
-      user = {
-        services = {
-          niri-flake-polkit = {
-            enable = false;
-          };
-        };
-      };
-    };
-
     home-manager = {
       users = {
         ${username} = {
@@ -71,7 +65,7 @@ in
                   wallpaper = {
                     backdrop = true;
                     fit = "cover";
-                    path = "${hmConfig.home.homeDirectory}/pictures/wallpapers/clouds-3.jpg";
+                    path = cfg.wallpaper;
                   };
                 }
                 (lib.mkIf hmStylix.enable {

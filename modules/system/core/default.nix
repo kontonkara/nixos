@@ -2,6 +2,7 @@
 
 let
   cfg = config.modules.system.core;
+  useNyxCache = config.modules.system.kernel.enable && !config.modules.system.kernel.localBuild;
 in
 {
   options = {
@@ -30,22 +31,28 @@ in
         enable = false;
       };
 
+      # Periodic hardlink deduplication on AC at idle priority instead of
+      # synchronous auto-optimise-store on every build/download.
+      optimise = {
+        automatic = true;
+        dates = [ "weekly" ];
+      };
+
       settings = {
         experimental-features = [
           "nix-command"
           "flakes"
         ];
-        substituters = lib.mkForce [
-          "https://nyx-cache.chaotic.cx"
-          "https://nix-community.cachix.org"
-          "https://cache.nixos.org"
-        ];
-        trusted-public-keys = [
-          "nyx-cache.chaotic.cx:dJxTrgMC3V3cFfyIiBQDQorG6k1LsqurH/srpMSq7qk="
-          "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-          "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-        ];
-        auto-optimise-store = true;
+        extra-substituters =
+          [
+            "https://nix-community.cachix.org"
+          ]
+          ++ lib.optional useNyxCache "https://nyx-cache.chaotic.cx";
+        extra-trusted-public-keys =
+          [
+            "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+          ]
+          ++ lib.optional useNyxCache "nyx-cache.chaotic.cx:dJxTrgMC3V3cFfyIiBQDQorG6k1LsqurH/srpMSq7qk=";
         trusted-users = [
           "root"
           "@wheel"

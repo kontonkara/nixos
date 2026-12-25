@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, inputs, ... }:
 
 let
   cfg = config.modules.system.kernel;
@@ -234,9 +234,9 @@ let
 
   basePackages = pkgs."linuxPackages_cachyos-${cfg.variant}";
 
-  # nyx-cache only has the unmodified kernel. Any Kconfig change means
-  # compiling it here, and then ccache is worth it.
-  localBuild = cfg.kconfig != { };
+  # nyx-cache only has the unmodified kernel. Any Kconfig or patch change
+  # means compiling it here, and then ccache is worth it.
+  localBuild = cfg.localBuild || cfg.patches != [ ];
 
   compilerPackages =
     if localBuild && ccache.enable then
@@ -297,6 +297,7 @@ let
                 '';
               });
               config = args.config // cfg.kconfig;
+              kernelPatches = (args.kernelPatches or [ ]) ++ cfg.patches;
             })).overrideAttrs
               (
                 old:
@@ -350,6 +351,20 @@ in
             description = "kconfig overrides on top of the cachyos config. Anything here forces a local kernel build.";
           };
 
+          patches = lib.mkOption {
+            type = lib.types.listOf lib.types.attrs;
+            default = [ ];
+            description = "Extra kernelPatches ({ name, patch }) applied when building the kernel locally.";
+          };
+
+          localBuild = lib.mkOption {
+            type = lib.types.bool;
+            internal = true;
+            readOnly = true;
+            default = cfg.kconfig != { };
+            description = "Whether kconfig overrides already require a local kernel build (safe for other modules to query before adding patches).";
+          };
+
           lean = {
             enable = lib.mkEnableOption "dropping drivers for hardware this host lacks (local kernel build)";
           };
@@ -365,6 +380,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Apply chaotic's overlay directly on our pkgs instead of nyx-overlay's
+    # default flake-nixpkgs path, avoiding a second full nixpkgs evaluation.
+    nixpkgs.overlays = [ inputs.chaotic.overlays.default ];
+
     modules = {
       system = {
         kernel = {

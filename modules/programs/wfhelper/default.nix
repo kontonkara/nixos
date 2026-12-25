@@ -1,4 +1,4 @@
-{ config, lib, pkgs, inputs, username, ... }:
+{ config, lib, pkgs, username, ... }:
 
 let
   cfg = config.modules.programs.wfhelper;
@@ -7,13 +7,11 @@ let
   wfhelperUnwrapped = pkgs.callPackage ../../../pkgs/wfhelper { };
 
   # Keep Electron on the integrated GPU so launching WFHelper does not pull
-  # the discrete NVIDIA GPU out of D3cold, and skip the XWayland re-exec dance
+  # the discrete NVIDIA GPU out of D3cold (global VK_LOADER_DRIVERS_DISABLE
+  # already hides the NVIDIA Vulkan ICD), and skip the XWayland re-exec dance
   # on niri where layershell.node handles overlays and screen copy natively.
   wrapperArgs =
     [
-      "--set"
-      "VK_LOADER_DRIVERS_DISABLE"
-      "*nvidia*"
       "--set"
       "__NV_PRIME_RENDER_OFFLOAD"
       "0"
@@ -56,25 +54,35 @@ let
 
   pythonWithYaml = pkgs.python3.withPackages (ps: [ ps.pyyaml ]);
 
+  bottlesPkg = pkgs.bottles.override { removeWarningPopup = true; };
+
   # Bottles invokes Proton's wine binary directly rather than the steam proton
   # script, so PROTON_LOG=1 is ignored and WFHelper falls back to buffered
   # EE.log polling (10-16s lag). Launching through this wrapper redirects Wine's
   # OutputDebugString stream into the log file WFHelper tails in real time.
-  warframeLauncher = pkgs.writeShellScriptBin "warframe" ''
-    set -euo pipefail
-    bottle=${lib.escapeShellArg cfg.bottles.bottleName}
-    bottles_root="''${XDG_DATA_HOME:-$HOME/.local/share}/bottles/bottles/$bottle"
-    launcher="$bottles_root/drive_c/users/steamuser/AppData/Local/Warframe/Downloaded/Public/Tools/Launcher.exe"
-    if [ ! -f "$launcher" ]; then
-      echo "warframe: Launcher.exe not found at $launcher" >&2
-      exit 1
-    fi
-    log_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/wfhelper"
-    mkdir -p "$log_dir"
-    log_file="$log_dir/warframe-debug.log"
-    : > "$log_file"
-    exec bottles-cli run -b "$bottle" -e "$launcher" "$@" 2>>"$log_file"
-  '';
+  warframeLauncher = pkgs.writeShellApplication {
+    name = "warframe";
+    runtimeInputs = [
+      bottlesPkg
+      pkgs.coreutils
+    ];
+    text = ''
+      bottle=${lib.escapeShellArg cfg.bottles.bottleName}
+      bottles_root="''${XDG_DATA_HOME:-$HOME/.local/share}/bottles/bottles/$bottle"
+      launcher="$bottles_root/drive_c/users/steamuser/AppData/Local/Warframe/Downloaded/Public/Tools/Launcher.exe"
+      if [ ! -f "$launcher" ]; then
+        echo "warframe: Launcher.exe not found at $launcher" >&2
+        exit 1
+      fi
+      log_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/wfhelper"
+      mkdir -p "$log_dir"
+      log_file="$log_dir/warframe-debug.log"
+      : > "$log_file"
+      # Clear the session Vulkan filter so the game sees the RTX.
+      unset VK_LOADER_DRIVERS_DISABLE
+      exec bottles-cli run -b "$bottle" -e "$launcher" "$@" 2>>"$log_file"
+    '';
+  };
 
   warframeDesktopItem = pkgs.makeDesktopItem {
     name = "warframe";
@@ -103,11 +111,14 @@ let
     if not isinstance(envs, dict):
         sys.exit(0)
 
-    desired = "-all,warn+seh,+debugstr"
-    if envs.get("WINEDEBUG") == desired:
+    desired = {
+        "WINEDEBUG": "-all,warn+seh,+debugstr",
+        "VK_LOADER_DRIVERS_DISABLE": "",
+    }
+    if all(envs.get(k) == v for k, v in desired.items()):
         sys.exit(0)
 
-    envs["WINEDEBUG"] = desired
+    envs.update(desired)
     tmp = path.with_suffix(".yml.tmp")
     tmp.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
     os.chmod(tmp, 0o600)
@@ -204,32 +215,20 @@ in
       };
     };
 
+    # Native Wayland has no global hotkeys, so bind the overlay interaction
+    # toggle directly in niri.
+    modules.home.niri.extraBinds =
+      lib.mkIf (config.modules.home.niri.enable && cfg.overlayToggleKey != null) ''
+        ${cfg.overlayToggleKey} repeat=false hotkey-overlay-title="Toggle Overlay Interaction: WFHelper" { spawn "wfhelper" "--toggle-overlay-interaction"; }
+      '';
+
     home-manager = {
       users = {
-        ${username} = {
-          # Native Wayland has no global hotkeys, so bind the overlay
-          # interaction toggle directly in niri.
-          programs = lib.mkIf (config.modules.home.niri.enable && cfg.overlayToggleKey != null) {
-            niri = {
-              settings = {
-                binds = {
-                  ${cfg.overlayToggleKey} = {
-                    repeat = false;
-                    hotkey-overlay.title = "Toggle Overlay Interaction: WFHelper";
-                    action.spawn = [
-                      "wfhelper"
-                      "--toggle-overlay-interaction"
-                    ];
-                  };
-                };
-              };
-            };
-          };
-
+        ${username} = { lib, ... }: {
           home = {
             activation = {
               wfhelperSettings = lib.mkIf (cfg.settings != { }) (
-                inputs.home-manager.lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+                lib.hm.dag.entryAfter [ "writeBoundary" ] ''
                   wfhelperDir="${hmConfig.xdg.configHome}/WFHelper"
                   settingsFile="$wfhelperDir/overlay-settings.json"
                   run mkdir -p "$wfhelperDir"
@@ -244,7 +243,7 @@ in
               );
 
               wfhelperBottlesDebug = lib.mkIf cfg.bottles.enable (
-                inputs.home-manager.lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+                lib.hm.dag.entryAfter [ "writeBoundary" ] ''
                   bottleYml="${hmConfig.xdg.dataHome}/bottles/bottles/${cfg.bottles.bottleName}/bottle.yml"
                   if [ -f "$bottleYml" ]; then
                     run ${lib.getExe pythonWithYaml} ${patchBottleYml} "$bottleYml"

@@ -10,7 +10,7 @@ let
 
   avatar = "${hm.home.homeDirectory}/pictures/.face.webp";
   icon = "/var/lib/AccountsService/icons/${username}";
-  wallpaper = "${hm.home.homeDirectory}/pictures/wallpapers/clouds-3.jpg";
+  wallpaper = config.modules.home.yokoso.wallpaper;
   backdrop = "/var/lib/yokoso/backdrop.jpg";
 in
 {

@@ -99,12 +99,10 @@ in
   config = lib.mkMerge [
     {
       # Imported even while disabled, since other modules set
-      # stylix.targets.*. niri-flake adds its stylix target by itself only
-      # next to stylix's NixOS module.
+      # stylix.targets.*.
       home-manager = {
         sharedModules = [
           inputs.stylix.homeModules.stylix
-          inputs.niri.homeModules.stylix
           {
             stylix = {
               # Stylix's own pinned scheme repo: a flake input, so no IFD. Set
@@ -227,11 +225,6 @@ in
                   enable = true;
                 };
 
-                # niri-flake's module: border colors and cursor. It has no
-                # colors.override; modules.home.niri sets the active border.
-                niri = {
-                  enable = true;
-                };
                 kitty = {
                   enable = true;
                 };

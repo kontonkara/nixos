@@ -1,111 +1,77 @@
 # accentRgb: modules.home.stylix.accent as GLSL vec3 components ("r, g, b").
 { accentRgb }:
 
-{
-  prefer-no-csd = true;
+let
+  # Critically-ish damped, a bit softer than the stock stiffness=800/1000.
+  # Kept in sync across horizontal-view-movement / window-movement / window-resize
+  # so related motion feels like one animation (niri wiki recommendation).
+  smoothSpring = "spring damping-ratio=0.9 stiffness=580 epsilon=0.0001";
+  overviewSpring = "spring damping-ratio=0.85 stiffness=520 epsilon=0.0001";
 
-  # The shaders cost no extra pass: niri renders an opening or closing window
-  # offscreen either way, and they add one texture read per pixel.
-  animations =
-    let
-      # Critically-ish damped, a bit softer than the stock stiffness=800/1000.
-      # Kept in sync across horizontal-view-movement / window-movement / window-resize
-      # so related motion feels like one animation (niri wiki recommendation).
-      smooth-spring = {
-        spring = {
-          damping-ratio = 0.9;
-          stiffness = 580;
-          epsilon = 0.0001;
-        };
-      };
+  openShader = builtins.toJSON (builtins.readFile ./shaders/window-open.glsl);
+  closeShader = builtins.toJSON (
+    builtins.replaceStrings [ "@accent@" ] [ accentRgb ] (builtins.readFile ./shaders/window-close.glsl)
+  );
+in
+''
+  prefer-no-csd
 
-      # easeOutBack, CSS cubic-bezier(0.34, 1.2, 0.64, 1): a new window grows
-      # a hair past its size and settles back, a small pop. window-open.glsl
-      # takes the unclamped progress for the scale (opacity stays clamped).
-      open-out = {
-        easing = {
-          duration-ms = 280;
-          curve = "cubic-bezier";
-          curve-args = [
-            0.34
-            1.2
-            0.64
-            1.0
-          ];
-        };
-      };
+  // The shaders cost no extra pass: niri renders an opening or closing window
+  // offscreen either way, and they add one texture read per pixel.
+  animations {
+      workspace-switch {
+          spring damping-ratio=0.88 stiffness=620 epsilon=0.0001
+      }
 
-      # Linear: the burn front sweeps the noise at an even pace, and the
-      # noise itself is densest mid-range, so it starts and ends softly.
-      burn = {
-        easing = {
-          duration-ms = 300;
-          curve = "linear";
-        };
-      };
-    in
-    {
-      workspace-switch = {
-        kind.spring = {
-          damping-ratio = 0.88;
-          stiffness = 620;
-          epsilon = 0.0001;
-        };
-      };
+      // easeOutBack, CSS cubic-bezier(0.34, 1.2, 0.64, 1): a new window grows
+      // a hair past its size and settles back, a small pop. window-open.glsl
+      // takes the unclamped progress for the scale (opacity stays clamped).
+      window-open {
+          duration-ms 280
+          curve "cubic-bezier" 0.34 1.2 0.64 1.0
+          custom-shader ${openShader}
+      }
 
-      window-open = {
-        kind = open-out;
-        custom-shader = builtins.readFile ./shaders/window-open.glsl;
-      };
+      // Linear: the burn front sweeps the noise at an even pace, and the
+      // noise itself is densest mid-range, so it starts and ends softly.
+      window-close {
+          duration-ms 300
+          curve "linear"
+          custom-shader ${closeShader}
+      }
 
-      window-close = {
-        kind = burn;
-        custom-shader = builtins.replaceStrings [ "@accent@" ] [ accentRgb ] (
-          builtins.readFile ./shaders/window-close.glsl
-        );
-      };
+      horizontal-view-movement {
+          ${smoothSpring}
+      }
 
-      horizontal-view-movement = {
-        kind = smooth-spring;
-      };
+      window-movement {
+          ${smoothSpring}
+      }
 
-      window-movement = {
-        kind = smooth-spring;
-      };
+      window-resize {
+          ${smoothSpring}
+      }
 
-      window-resize = {
-        kind = smooth-spring;
-      };
+      overview-open-close {
+          ${overviewSpring}
+      }
 
-      overview-open-close = {
-        kind.spring = {
-          damping-ratio = 0.85;
-          stiffness = 520;
-          epsilon = 0.0001;
-        };
-      };
+      // The Alt-Tab switcher closes on the overview's spring.
+      recent-windows-close {
+          ${overviewSpring}
+      }
 
-      screenshot-ui-open = {
-        kind.easing = {
-          duration-ms = 180;
-          curve = "ease-out-expo";
-        };
-      };
+      screenshot-ui-open {
+          duration-ms 180
+          curve "ease-out-expo"
+      }
 
-      config-notification-open-close = {
-        kind.spring = {
-          damping-ratio = 0.8;
-          stiffness = 700;
-          epsilon = 0.001;
-        };
-      };
+      config-notification-open-close {
+          spring damping-ratio=0.8 stiffness=700 epsilon=0.001
+      }
 
-      exit-confirmation-open-close = {
-        kind.spring = {
-          damping-ratio = 0.8;
-          stiffness = 450;
-          epsilon = 0.01;
-        };
-      };
-    };
-}
+      exit-confirmation-open-close {
+          spring damping-ratio=0.8 stiffness=450 epsilon=0.01
+      }
+  }
+''

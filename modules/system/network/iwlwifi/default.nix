@@ -2,6 +2,10 @@
 
 let
   cfg = config.modules.system.network.iwlwifi;
+  # When the kernel is already compiled locally, patch iwlwifi in-tree so the
+  # driver tree is not built twice. Keep the out-of-tree package for cached
+  # kernel builds.
+  inTree = config.modules.system.kernel.enable && config.modules.system.kernel.localBuild;
 in
 {
   options = {
@@ -23,11 +27,18 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # With LAR on, the AX210 firmware self-manages the regdomain from nearby
+    # beacons (lands on BY here) and ignores cfg80211. lar_disable hands
+    # regulatory back to the kernel so ieee80211_regdom applies.
+    modules.system.kernel.patches = lib.mkIf inTree [
+      {
+        name = "iwlwifi-lar-disable";
+        patch = ../../../../pkgs/iwlwifi-lar/lar_disable.patch;
+      }
+    ];
+
     boot = {
-      # With LAR on, the AX210 firmware self-manages the regdomain from nearby
-      # beacons (lands on BY here) and ignores cfg80211. lar_disable hands
-      # regulatory back to the kernel so ieee80211_regdom applies.
-      extraModulePackages = [
+      extraModulePackages = lib.mkIf (!inTree) [
         (config.boot.kernelPackages.callPackage ../../../../pkgs/iwlwifi-lar { })
       ];
 

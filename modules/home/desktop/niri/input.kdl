@@ -1,0 +1,28 @@
+input {
+    keyboard {
+        xkb {
+            layout "us,ru"
+            options "grp:alt_shift_toggle"
+        }
+        // The greeter turns numlock on only for itself; niri needs its own flag.
+        numlock
+    }
+
+    touchpad {
+        tap
+        dwt
+        dwtp
+        drag false
+        natural-scroll
+        accel-speed 0.2
+        accel-profile "flat"
+        scroll-method "two-finger"
+    }
+
+    mouse {
+        accel-speed 0.4
+        accel-profile "flat"
+    }
+
+    focus-follows-mouse max-scroll-amount="0%"
+}

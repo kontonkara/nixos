@@ -3,21 +3,20 @@
 let
   cfg = config.modules.system.ccache;
 
+  # Btrfs already compresses /var/cache/ccache with zstd:1, so skip ccache's
+  # own compression to avoid double-compressing every object file.
   cacheConfig = pkgs.writeText "ccache.conf" ''
     max_size = ${cfg.maxSize}
-    compression = true
-    compression_level = 1
+    compression = false
     compiler_check = content
     umask = 007
   '';
 
+  # Pass CCACHE_CONFIGPATH explicitly so the Nix store file is inside the
+  # build sandbox (the tmpfiles symlink in cacheDir would dangle there).
   wrapperConfig = ''
     export CCACHE_DIR=${lib.escapeShellArg (toString cfg.cacheDir)}
-    export CCACHE_MAXSIZE=${lib.escapeShellArg cfg.maxSize}
-    export CCACHE_COMPRESS=1
-    export CCACHE_COMPRESSLEVEL=1
-    export CCACHE_COMPILERCHECK=content
-    export CCACHE_UMASK=007
+    export CCACHE_CONFIGPATH=${cacheConfig}
 
     if [ ! -d "$CCACHE_DIR" ] || [ ! -w "$CCACHE_DIR" ]; then
       export CCACHE_DISABLE=1
