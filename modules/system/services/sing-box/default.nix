@@ -3,96 +3,102 @@
 let
   cfg = config.modules.system.services.sing-box;
 
+  # Snapshot of SagerNet/sing-geosite's rule-set branch (2026-12-24). Local
+  # files: present at boot without the network, and the lists change only
+  # when this commit does. Each file is a single default rule, which
+  # sing-box ORs into the rule that names the set.
+  geositeRev = "ed62e028649df8e8120d5b304e268417768c1089";
+
+  fetchGeosite =
+    name: hash:
+    pkgs.fetchurl {
+      url = "https://raw.githubusercontent.com/SagerNet/sing-geosite/${geositeRev}/geosite-${name}.srs";
+      inherit hash;
+    };
+
+  # openai: ChatGPT, Codex, the API, its CDNs and voice hosts.
+  # anthropic: Claude, including Claude Code.
+  # github-copilot: githubcopilot.com and the Copilot CDN hosts, not GitHub.
+  # reddit: reddit.com and its CDNs.
+  # x: Twitter, x.com and xAI (grok.com, api.x.ai, accounts.x.ai).
+  # google-deepmind: Gemini, AI Studio and Antigravity. Not google.com, so
+  # accounts.google.com and auth.cloud.google stay on the local resolver
+  # (a datacenter IP makes Google's sign-in page suspicious; the OAuth
+  # redirect lands on antigravity.google, which this set already covers).
+  proxyRuleSets = {
+    openai = "sha256-6vbyY9y7A5i/u7YLeOeJLLbMf8btTzYSPYHQUszu30U=";
+    anthropic = "sha256-DUbt2Q8u7T4zc0+7K07Ic/bngptIT1U2jj+RQSYyVLc=";
+    github-copilot = "sha256-wnAhqN1UDO0wcCDCnrq7zRdNVsIGxe7JTB+pAFWThOA=";
+    reddit = "sha256-uA9K29uPExyf+UsQe/vvLKn+PJtSVrWXlzpL3gYkpyw=";
+    x = "sha256-/UG0Ld2vyrOY6FUbo/V5hxHQbngRrkZzdGOdzmTZk5Q=";
+    google-deepmind = "sha256-sjjipsVI7DjkM1sxUU51wBxcmbRHGQMyUcUEbJl59XY=";
+  };
+
+  proxyRuleSetTags = map (name: "geosite-${name}") (lib.attrNames proxyRuleSets);
+
+  # Not in those categories. Taken from the CLIs that are installed
+  # (agy, codex, claude, vibe), not from a general block list. Office zones
+  # are absent on purpose: yandex-vpn matches them later, the first DNS hit
+  # wins, and a FakeIP here would hide the office resolver.
   proxyDomains = [
-    # anthropic / claude — geosite:anthropic
-    "anthropic.com"
-    "clau.de"
-    "claude.ai"
-    "claude.com"
-    "claudemcpclient.com"
-    "claudemcpcontent.com"
-    "claudeusercontent.com"
-    "servd-anthropic-website.b-cdn.net"
-    # claude support / telemetry
-    "statsig.com"
-    "stripe.com"
-    "usefathom.com"
-    "sentry.io"
-    # openai — geosite:openai
-    "openai.com"
-    "chatgpt.com"
-    "chatgpt.site"
-    "chat.com"
-    "crixet.com"
-    "oaistatic.com"
-    "oaistatsig.com"
-    "oaiusercontent.com"
-    "sora.com"
+    # agy calls these beside the deepmind set. The sandbox names are not
+    # subdomains of the prod ones, so the set does not match them.
+    "businessaicode.googleapis.com"
+    "aicode.sandbox.googleapis.com"
+    "businessaicode.sandbox.googleapis.com"
+    "cloudcode-pa.sandbox.googleapis.com"
+    "preprod-daily-cloudcode-pa.sandbox.googleapis.com"
+    "preprod-aicode.sandbox.googleapis.com"
+    "autopush-cloudcode-pa.sandbox.googleapis.com"
+    "autopush-aicode.sandbox.googleapis.com"
+    "aiplatform.googleapis.com"
+    "oauth2.googleapis.com"
+    "oauth2.mtls.googleapis.com"
+    "sts.googleapis.com"
+    "www.googleapis.com"
+    "iamcredentials.googleapis.com"
+    "play.googleapis.com"
+    "safebrowsing.googleapis.com"
+
+    # Claude on Google, and Codex's Statsig (feature flags and their CDN).
+    "claude.googleapis.com"
+    "statsigapi.net"
+    "featureassets.org"
+    "prodregistryv2.org"
+
+    # vibe's API. No geosite category.
+    "mistral.ai"
+
     "ai.com"
-    "livekit.cloud"
-    "openai.com.cdn.cloudflare.net"
-    "openaiapi-site.azureedge.net"
-    "openaiassets.blob.core.windows.net"
-    "openaicom-api-bdcpf8c6d2e9atf6.z01.azurefd.net"
-    "openaicom.imgix.net"
-    "openaicomproductionae4b.blob.core.windows.net"
-    "production-openaicom-storage.azureedge.net"
-    "openai.qualtrics.com"
-    # google antigravity (agy CLI) — the backend refuses unsupported
-    # regions by the exit IP. The rest of Google (google.com, googleapis.com,
-    # gstatic, …) is covered by the geosite-google rule set, but
-    # antigravity.google is under the .google gTLD and not in it.
-    # accounts.google.com is explicitly kept local: see the DNS rules.
-    "antigravity.google"
-    "antigravity.google.com"
-    # misc from previous set
     "deepl.com"
     "terraform.io"
     "grafana.com"
     "cdn.auth0.com"
     "identrust.com"
-    "browser-intake-datadoghq.com"
     "default.exp-as.file.core.windows.net"
-    "reddit.com"
     "muse.ai"
-    # arr stack metadata APIs
-    "radarr.video"
-    "sonarr.tv"
-    "servarr.com"
-    "prowlarr.com"
-    # github
-    "github.com"
-    "githubassets.com"
-    "githubusercontent.com"
-    # misc
-    "fabricmc.net"
-    "modrinth.com"
-    "patreon.com"
-    "quay.io"
-    "qualcomm.com"
-    "fragment.com"
-    "nvidia.com"
-    "pages.dev"
   ];
 
-  # Pinned snapshot of the geosite:google category from sing-geosite's
-  # rule-set branch. A local file, not a remote rule set: available at boot
-  # without the network, and the content only changes when the commit does.
-  geositeGoogle = pkgs.fetchurl {
-    url = "https://raw.githubusercontent.com/SagerNet/sing-geosite/2c9e1a63fdf5170a0c7c11cd4bf8ed1e33e217fe/geosite-google.srs";
-    hash = "sha256-Z954+D5z9Aa3r6nAQ3l5VNDjwAuQagXYa0BqNfOKctc=";
-  };
+  # rule_set and domain_suffix on one rule are OR (the sets merge in).
+  proxyMatch = extra: {
+    rule_set = proxyRuleSetTags;
+    domain_suffix = proxyDomains;
+  } // extra;
 
   fakeIpRange = "198.18.0.0/15";
   tunDnsAddress = "172.18.0.2";
+
   # A distinctive name rather than tun0, so trusting it in the firewall
   # can't accidentally trust some future VPN that grabs tun0.
   tunInterface = "sing0";
+
   directDnsServer = "1.1.1.1";
+
   # Tailscale's resolver answers the *.ts.net names of every tailnet the
   # host is in, even with MagicDNS left out of the system (see the tailscale
   # module).
   tailscale = config.services.tailscale;
+
   # Docker and libvirt bridges. Their containers and VMs resolve through
   # sing-box too: docker hands them the host's nameserver, libvirt's dnsmasq
   # forwards to it.
@@ -119,10 +125,10 @@ in
     sops.secrets = lib.genAttrs
       [
         "sing-box/vless/address"
-        "sing-box/vless/host"
-        "sing-box/vless/path"
         "sing-box/vless/sni"
         "sing-box/vless/uuid"
+        "sing-box/vless/public-key"
+        "sing-box/vless/short-id"
       ]
       (_: {
         restartUnits = [ "sing-box.service" ];
@@ -131,14 +137,17 @@ in
     # DNS must enter sing-box so selected domains can receive FakeIP addresses.
     networking = {
       nameservers = [ tunDnsAddress ];
+
       networkmanager = {
         dns = "none";
       };
+
       # The system stack NATs TCP to tunDnsAddress into a new inbound
       # connection on the tun (random port), which the firewall dropped:
       # DNS over TCP timed out and truncated answers never resolved.
       firewall = {
         trustedInterfaces = [ tunInterface ];
+
         # auto_redirect REDIRECTs guests' TCP to a FakeIP onto sing-box's
         # random-port listener on the host, so it arrives as new INPUT that
         # nixos-fw refused. Accept exactly those redirected connections.
@@ -163,9 +172,19 @@ in
           dns = {
             servers = [
               {
-                type = "udp";
+                # DoH to the address, not UDP. Truncated UDP answers failed
+                # until DNS-over-TCP to this stub was allowed through the
+                # firewall, and plaintext DNS is rewritten on other networks.
+                # The name is only for the certificate: dialing the IP needs
+                # no resolver, so this server can start first. The office
+                # resolver and Tailscale's stay on their own transports.
+                type = "https";
                 tag = "dns-direct";
                 server = directDnsServer;
+                tls = {
+                  enabled = true;
+                  server_name = "cloudflare-dns.com";
+                };
               }
               {
                 type = "fakeip";
@@ -177,6 +196,7 @@ in
               type = "udp";
               tag = "dns-tailnet";
               server = "100.100.100.100";
+
               # auto_detect_interface binds sing-box's sockets to the default
               # interface, and 100.100.100.100 is only there on tailscale0.
               bind_interface = tailscale.interfaceName;
@@ -198,45 +218,23 @@ in
                   server = "dns-tailnet";
                 }
                 ++ [
-                  {
-                    # OAuth sign-in from a datacenter IP looks suspicious to
-                    # Google, so the sign-in page keeps the local resolver
-                    # even though geosite-google covers google.com.
-                    domain_suffix = [ "accounts.google.com" ];
-                    server = "dns-direct";
-                  }
-                  {
-                    rule_set = [ "geosite-google" ];
+                  # HTTPS/SVCB records can contain real IP hints. Browsers may
+                  # use them for QUIC and bypass the FakeIP route entirely.
+                  (proxyMatch {
                     query_type = [ "HTTPS" ];
                     action = "predefined";
                     rcode = "NOERROR";
-                  }
-                  {
-                    rule_set = [ "geosite-google" ];
+                  })
+                  (proxyMatch {
                     query_type = [
                       "A"
                       "AAAA"
                     ];
                     server = "dns-fakeip";
-                  }
-                  {
-                    # HTTPS/SVCB records can contain real IP hints. Browsers may
-                    # use them for QUIC and bypass the FakeIP route entirely.
-                    domain_suffix = proxyDomains;
-                    query_type = [ "HTTPS" ];
-                    action = "predefined";
-                    rcode = "NOERROR";
-                  }
-                  {
-                    domain_suffix = proxyDomains;
-                    query_type = [
-                      "A"
-                      "AAAA"
-                    ];
-                    server = "dns-fakeip";
-                  }
+                  })
                 ]
               )
+
               # Last, after other modules' mkAfter rules: no AAAA otherwise.
               (lib.mkOrder 2000 [
                 {
@@ -256,8 +254,17 @@ in
               address = [ "172.18.0.1/30" ];
               mtu = 65535;
 
+              # Pin the 1.14 default. With auto_route, port 53 is hijacked to
+              # dns_address, which otherwise is just the next address in the
+              # prefix (172.18.0.2). An app that queries 8.8.8.8 itself would
+              # learn real addresses for proxied names and connect past the
+              # tun, because only the FakeIP range is routed here.
+              dns_mode = "hijack";
+              dns_address = [ tunDnsAddress ];
+
               auto_route = true;
               auto_redirect = true;
+
               # No strict_route: on an IPv4-only tun it rejects every IPv6
               # packet in nftables, ::1 included, and drops the ICMPv6 error
               # too, so IPv6 connects hang (adb's localhost server). Only the
@@ -279,25 +286,24 @@ in
               server_port = 443;
               uuid._secret = config.sops.secrets."sing-box/vless/uuid".path;
 
+              # VLESS over TCP with XTLS Vision.
+              flow = "xtls-rprx-vision";
+
               tls = {
                 enabled = true;
                 server_name._secret = config.sops.secrets."sing-box/vless/sni".path;
                 insecure = false;
-                # transport is WebSocket over TLS/TCP — ALPN must be http/1.1.
-                # h3 (from the URI) is for QUIC and makes the server reject
-                # with "tls: no application protocol".
-                alpn = [ "http/1.1" ];
 
                 utls = {
                   enabled = true;
                   fingerprint = "chrome";
                 };
-              };
 
-              transport = {
-                type = "ws";
-                path._secret = config.sops.secrets."sing-box/vless/path".path;
-                headers.Host._secret = config.sops.secrets."sing-box/vless/host".path;
+                reality = {
+                  enabled = true;
+                  public_key._secret = config.sops.secrets."sing-box/vless/public-key".path;
+                  short_id._secret = config.sops.secrets."sing-box/vless/short-id".path;
+                };
               };
             }
             {
@@ -307,14 +313,12 @@ in
           ];
 
           route = {
-            rule_set = [
-              {
-                type = "local";
-                tag = "geosite-google";
-                format = "binary";
-                path = "${geositeGoogle}";
-              }
-            ];
+            rule_set = lib.mapAttrsToList (name: hash: {
+              type = "local";
+              tag = "geosite-${name}";
+              format = "binary";
+              path = "${fetchGeosite name hash}";
+            }) proxyRuleSets;
 
             rules = [
               {
@@ -324,18 +328,14 @@ in
                 protocol = "dns";
                 action = "hijack-dns";
               }
-              {
-                domain_suffix = proxyDomains;
+              (proxyMatch {
                 outbound = "proxy-out";
-              }
-              {
-                rule_set = [ "geosite-google" ];
-                outbound = "proxy-out";
-              }
+              })
             ];
 
             final = "direct";
             auto_detect_interface = true;
+
             # sing-box's own lookups for outbounds, as dns.strategy did.
             default_domain_resolver = {
               server = "dns-direct";
